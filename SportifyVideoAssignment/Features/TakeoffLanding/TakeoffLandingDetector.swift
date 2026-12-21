@@ -316,6 +316,25 @@ struct TakeoffLandingDetector {
         return result
     }
 
+    /// Frames where the ankle height actually varies in a ±0.25 s window.
+    static func activeIndices(
+        samples: [PoseFrameSample], heights: [Double?]
+    ) -> [Int] {
+        samples.indices.filter { index in
+            let centre = samples[index].moment.timestampSeconds
+            let window = samples.indices.compactMap { neighbour -> Double? in
+                guard abs(samples[neighbour].moment.timestampSeconds - centre)
+                        <= 0.25
+                else { return nil }
+                return heights[neighbour]
+            }
+            guard let low = window.min(), let high = window.max() else {
+                return false
+            }
+            return high - low > 0.01
+        }
+    }
+
     private func otherFootOccluded(
         during run: FootRun,
         samples: [PoseFrameSample],
@@ -356,7 +375,13 @@ struct TakeoffLandingDetector {
     private func footRuns(
         samples: [PoseFrameSample], heights: [Double?]
     ) -> [FootRun] {
-        let valid = heights.compactMap { $0 }
+        // Calibrate on active frames only: long standing segments before
+        // and after the movement otherwise dominate the percentiles and
+        // shrink the apparent jump range.
+        let active = Self.activeIndices(samples: samples, heights: heights)
+        let calibration = active.compactMap { heights[$0] }
+        let valid = calibration.count >= 20
+            ? calibration : heights.compactMap { $0 }
         guard valid.count >= 5 else { return [] }
 
         let baseline = percentile(valid, 0.10)
