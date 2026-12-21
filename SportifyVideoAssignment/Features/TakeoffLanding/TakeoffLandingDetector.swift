@@ -82,8 +82,8 @@ struct TakeoffLandingDetector {
         )
         guard sorted.count >= 5 else { return [] }
 
-        let leftRuns = footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY))
-        let rightRuns = footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY))
+        let leftRuns = footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY), positionsX: sorted.map(\.leftAnkleX))
+        let rightRuns = footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY), positionsX: sorted.map(\.rightAnkleX))
         let feet = [leftRuns, rightRuns].filter { !$0.isEmpty }
         guard !feet.isEmpty else { return [] }
 
@@ -245,8 +245,8 @@ struct TakeoffLandingDetector {
             samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
         )
         return (
-            footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY)).count,
-            footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY)).count
+            footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY), positionsX: sorted.map(\.leftAnkleX)).count,
+            footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY), positionsX: sorted.map(\.rightAnkleX)).count
         )
     }
 
@@ -373,7 +373,8 @@ struct TakeoffLandingDetector {
     }
 
     private func footRuns(
-        samples: [PoseFrameSample], heights: [Double?]
+        samples: [PoseFrameSample], heights: [Double?],
+        positionsX: [Double?] = []
     ) -> [FootRun] {
         // Calibrate on active frames only: long standing segments before
         // and after the movement otherwise dominate the percentiles and
@@ -393,7 +394,9 @@ struct TakeoffLandingDetector {
         let lowThreshold = baseline + max(lowThresholdFraction * range, 0.004)
         let highThreshold = baseline + max(highThresholdFraction * range, 0.012)
         let smoothed = smoothedHeights(samples: samples, heights: heights, fallback: baseline)
-        let velocities = centralVelocities(samples: samples, heights: heights)
+        let velocities = centralVelocities(
+            samples: samples, heights: heights, positionsX: positionsX
+        )
         let peakVelocity = percentile(velocities.map { abs($0) }, 0.95)
         let velocityThreshold = max(velocityThresholdFraction * peakVelocity, 0.02)
 
@@ -621,8 +624,14 @@ struct TakeoffLandingDetector {
     /// short time window. Raw forward differences amplify Vision jitter
     /// (noise scales with 1/dt); the centred window suppresses it without
     /// shifting the onset, unlike one-sided smoothing.
+    /// Signed vertical velocity, scaled by horizontal motion when X is
+    /// available: a stance foot is fixed on the ground, so its horizontal
+    /// velocity is near zero, while a swing foot moves fast horizontally.
+    /// Combining both makes the contact transition sharper than height
+    /// alone, especially in side view.
     private func centralVelocities(
-        samples: [PoseFrameSample], heights: [Double?]
+        samples: [PoseFrameSample], heights: [Double?],
+        positionsX: [Double?] = []
     ) -> [Double] {
         let halfWindow = 0.025
         var result = [Double](repeating: 0, count: samples.count)
@@ -647,7 +656,15 @@ struct TakeoffLandingDetector {
             let dt = samples[upper].moment.timestampSeconds
                 - samples[lower].moment.timestampSeconds
             if dt > 0 {
-                result[index] = (high - low) / dt
+                var velocity = (high - low) / dt
+                if positionsX.count == samples.count,
+                   let highX = positionsX[upper], let lowX = positionsX[lower] {
+                    let horizontal = abs(highX - lowX) / dt
+                    let magnitude = (velocity * velocity
+                        + horizontal * horizontal).squareRoot()
+                    velocity = velocity >= 0 ? magnitude : -magnitude
+                }
+                result[index] = velocity
             }
         }
         return result
