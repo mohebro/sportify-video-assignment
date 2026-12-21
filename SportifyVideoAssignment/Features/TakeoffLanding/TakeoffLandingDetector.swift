@@ -48,9 +48,11 @@ struct FootContactEvent: Equatable, Identifiable {
 ///    peak velocity; landing is the first frame where downward velocity
 ///    has stopped near the baseline.
 ///
-/// The two feet are then combined by the assignment's definitions: takeoff
-/// is when the *last* foot leaves (the later per-foot takeoff) and landing
-/// is when the *first* foot touches (the earlier per-foot landing).
+/// Skipping is a step-hop gait with phase-offset feet, double-support and
+/// flight phases. The two feet are combined as a global contact state:
+/// a flight phase is the overlap of both feet's airborne intervals, so
+/// takeoff is the *last* foot to leave and landing the *first* to touch,
+/// matching the assignment's definitions.
 struct TakeoffLandingDetector {
     /// Shortest airborne phase accepted as a jump, in seconds.
     var minimumAirborneDuration = 0.06
@@ -86,51 +88,44 @@ struct TakeoffLandingDetector {
                 appendEvents(run: run, samples: sorted, confidence: coverage, to: &events)
             }
         } else {
-            // Pair runs from the two feet that belong to the same jump.
-            // A run whose counterpart was occluded still emits its events
-            // at lower confidence: deleting a real jump is a certain miss,
-            // while a single-foot estimate is off by at most the small
-            // phase difference between the feet in two-foot skipping.
-            var unmatchedRight = feet[1]
+            // Skipping is a step-hop gait: the feet are phase-offset, with
+            // double-support and flight phases. A global flight phase is
+            // the overlap of the two feet's airborne intervals: takeoff is
+            // the later per-foot takeoff (last foot to leave) and landing
+            // is the earlier per-foot landing (first foot to touch).
             for first in feet[0] {
-                let partnerIndex = unmatchedRight.firstIndex { second in
+                for second in feet[1] {
                     guard let firstTakeoff = first.takeoffIndex,
-                          let secondTakeoff = second.takeoffIndex
-                    else { return false }
-                    return abs(
-                        sorted[firstTakeoff].moment.timestampSeconds
-                            - sorted[secondTakeoff].moment.timestampSeconds
-                    ) < 0.20
+                          let secondTakeoff = second.takeoffIndex,
+                          let firstLanding = first.landingIndex,
+                          let secondLanding = second.landingIndex
+                    else { continue }
+                    let takeoff = max(firstTakeoff, secondTakeoff)
+                    let landing = min(firstLanding, secondLanding)
+                    // Require at least one frame with both feet airborne.
+                    guard landing > takeoff + 1 else { continue }
+                    events.append(FootContactEvent(
+                        kind: .takeoff,
+                        moment: sorted[takeoff].moment,
+                        confidence: coverage
+                    ))
+                    events.append(FootContactEvent(
+                        kind: .landing,
+                        moment: sorted[landing].moment,
+                        confidence: coverage
+                    ))
                 }
-                if let partnerIndex {
-                    let second = unmatchedRight.remove(at: partnerIndex)
-                    let takeoff = max(first.takeoffIndex!, second.takeoffIndex!)
-                    let landings = [first.landingIndex, second.landingIndex]
-                        .compactMap { $0 }
-                    if let landing = landings.min(), landing > takeoff {
-                        events.append(FootContactEvent(
-                            kind: .takeoff,
-                            moment: sorted[takeoff].moment,
-                            confidence: coverage
-                        ))
-                        events.append(FootContactEvent(
-                            kind: .landing,
-                            moment: sorted[landing].moment,
-                            confidence: coverage
-                        ))
-                        continue
-                    }
-                }
-                appendEvents(
-                    run: first, samples: sorted,
-                    confidence: coverage * 0.6, to: &events
-                )
             }
-            for second in unmatchedRight {
-                appendEvents(
-                    run: second, samples: sorted,
-                    confidence: coverage * 0.6, to: &events
-                )
+            // If one foot was mostly occluded, its runs cannot overlap;
+            // fall back to the visible foot rather than missing every jump.
+            if events.isEmpty {
+                let visible = feet.max { $0.count < $1.count } ?? []
+                for run in visible {
+                    appendEvents(
+                        run: run, samples: sorted,
+                        confidence: coverage * 0.6, to: &events
+                    )
+                }
             }
         }
         return deduplicated(events)

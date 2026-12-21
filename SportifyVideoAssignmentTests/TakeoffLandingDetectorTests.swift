@@ -203,3 +203,40 @@ extension TakeoffLandingDetectorTests {
         XCTAssertEqual(events.filter { $0.kind == .landing }.count, 3)
     }
 }
+
+extension TakeoffLandingDetectorTests {
+    /// Step-hop gait: feet are phase-offset, flight is only the overlap.
+    func testPhaseOffsetFeetFlightOverlap() {
+        let fps = 30.0
+        var samples: [PoseFrameSample] = []
+        // Left foot airborne frames 10..<25, right foot 15..<30, repeating
+        // every 40 frames. Global flight: takeoff 14, landing 25, etc.
+        for frame in 0..<120 {
+            let phase = frame % 40
+            func height(airborne: ClosedRange<Int>) -> Double {
+                guard airborne.contains(phase) else { return 0.10 }
+                let progress = Double(phase - airborne.lowerBound + 1)
+                    / Double(airborne.count + 1)
+                return 0.10 + 0.09 * 4 * progress * (1 - progress)
+            }
+            samples.append(PoseFrameSample(
+                moment: FrameMoment(
+                    frameIndex: frame,
+                    timestampSeconds: Double(frame) / fps
+                ),
+                leftAnkleY: height(airborne: 10...24),
+                rightAnkleY: height(airborne: 15...29) + 0.005,
+                hipY: 0.45
+            ))
+        }
+        let events = detector.detect(samples: samples)
+        XCTAssertEqual(
+            events.filter { $0.kind == .takeoff }.map(\\.moment.frameIndex),
+            [14, 54, 94]
+        )
+        XCTAssertEqual(
+            events.filter { $0.kind == .landing }.map(\\.moment.frameIndex),
+            [25, 65, 105]
+        )
+    }
+}
