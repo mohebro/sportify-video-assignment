@@ -209,7 +209,7 @@ struct TakeoffLandingDetector {
         let lowThreshold = baseline + max(lowThresholdFraction * range, 0.004)
         let highThreshold = baseline + max(highThresholdFraction * range, 0.012)
         let smoothed = smoothedHeights(samples: samples, heights: heights, fallback: baseline)
-        let velocities = forwardVelocities(samples: samples, heights: heights)
+        let velocities = centralVelocities(samples: samples, heights: heights)
         let peakVelocity = percentile(velocities.map { abs($0) }, 0.95)
         let velocityThreshold = max(velocityThresholdFraction * peakVelocity, 0.02)
 
@@ -240,9 +240,12 @@ struct TakeoffLandingDetector {
         }
     }
 
-    /// Last contact frame: where upward velocity first becomes decisive.
-    /// Slow heel-raise velocity stays below the threshold, so the frame
-    /// found is toe-off, not the start of the heel raise.
+    /// Last contact frame: where upward velocity first becomes decisive
+    /// around the low-threshold crossing. The search looks on both sides
+    /// of the crossing: a heel raise lifts the ankle above the low
+    /// threshold while the toe is still down, so the last contact frame
+    /// can lie inside the expanded interval. Slow heel-raise velocity
+    /// stays below the threshold, so the frame found is toe-off.
     private func refineTakeoff(
         runStart: Int,
         samples: [PoseFrameSample],
@@ -251,21 +254,16 @@ struct TakeoffLandingDetector {
         velocityThreshold: Double,
         lowThreshold: Double
     ) -> Int? {
-        var candidate: Int?
-        var index = runStart - 1
-        while index >= 0,
-              samples[runStart].moment.timestampSeconds
-                  - samples[index].moment.timestampSeconds <= refinementWindow {
+        let centre = samples[runStart].moment.timestampSeconds
+        for index in samples.indices
+        where abs(samples[index].moment.timestampSeconds - centre)
+            <= refinementWindow {
             if velocities[index] > velocityThreshold {
-                candidate = index
-            } else if candidate != nil {
-                break
+                return index
             }
-            index -= 1
         }
-        if let candidate { return candidate }
         // Fallback: last frame at or below the low height threshold.
-        index = runStart - 1
+        var index = runStart - 1
         while index >= 0 {
             if heights[index] <= lowThreshold { return index }
             index -= 1
@@ -274,9 +272,10 @@ struct TakeoffLandingDetector {
     }
 
     /// First contact frame: where downward velocity has stopped while the
-    /// ankle is back near its baseline. The toe touches while the ankle is
-    /// still above baseline, so waiting for the height threshold alone
-    /// would report landing late.
+    /// ankle is back near its baseline, searched on both sides of the
+    /// low-threshold crossing. The toe touches while the ankle is still
+    /// above the low threshold, so the contact frame can lie inside the
+    /// expanded interval; waiting for the crossing alone reports late.
     private func refineLanding(
         runEnd: Int,
         samples: [PoseFrameSample],
@@ -286,17 +285,18 @@ struct TakeoffLandingDetector {
         lowThreshold: Double,
         range: Double
     ) -> Int? {
-        var index = runEnd
-        while index < samples.count,
-              samples[index].moment.timestampSeconds
-                  - samples[runEnd - 1].moment.timestampSeconds <= refinementWindow {
+        let centreIndex = min(runEnd, samples.count - 1)
+        let centre = samples[centreIndex].moment.timestampSeconds
+        for index in samples.indices
+        where abs(samples[index].moment.timestampSeconds - centre)
+            <= refinementWindow {
             if velocities[index] >= -velocityThreshold,
-               heights[index] <= lowThreshold + 0.25 * range {
+               heights[index] <= lowThreshold + 0.25 * range,
+               index > 0, velocities[index - 1] < -velocityThreshold {
                 return index
             }
-            index += 1
         }
-        index = runEnd
+        var index = runEnd
         while index < samples.count {
             if heights[index] <= lowThreshold { return index }
             index += 1
@@ -402,7 +402,7 @@ struct TakeoffLandingDetector {
     /// short time window. Raw forward differences amplify Vision jitter
     /// (noise scales with 1/dt); the centred window suppresses it without
     /// shifting the onset, unlike one-sided smoothing.
-    private func forwardVelocities(
+    private func centralVelocities(
         samples: [PoseFrameSample], heights: [Double?]
     ) -> [Double] {
         let halfWindow = 0.025
@@ -420,6 +420,8 @@ struct TakeoffLandingDetector {
                       - samples[lower - 1].moment.timestampSeconds <= halfWindow {
                 lower -= 1
             }
+            if upper == index, index + 1 < samples.count { upper = index + 1 }
+            if lower == index, index - 1 >= 0 { lower = index - 1 }
             guard let high = heights[upper], let low = heights[lower] else {
                 continue
             }
