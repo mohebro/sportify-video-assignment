@@ -240,3 +240,25 @@ extension TakeoffLandingDetectorTests {
         )
     }
 }
+
+extension TakeoffLandingDetectorTests {
+    /// Vision swaps left/right labels when feet cross; identity
+    /// correction by X continuity must recover the same events.
+    func testSwappedLabelsRecoveredByIdentityCorrection() {
+        let signal = skippingSignal(framesPerSecond: 30, jumps: 3)
+        let swapped = signal.samples.enumerated().map { index, sample in
+            let flip = index >= signal.samples.count / 2
+            return PoseFrameSample(
+                moment: sample.moment,
+                leftAnkleY: flip ? sample.rightAnkleY : sample.leftAnkleY,
+                rightAnkleY: flip ? sample.leftAnkleY : sample.rightAnkleY,
+                hipY: sample.hipY,
+                leftAnkleX: flip ? 0.60 : 0.40,
+                rightAnkleX: flip ? 0.40 : 0.60
+            )
+        }
+        let events = detector.detect(samples: swapped)
+        XCTAssertEqual(events.filter { $0.kind == .takeoff }.count, 3)
+        XCTAssertEqual(events.filter { $0.kind == .landing }.count, 3)
+    }
+}

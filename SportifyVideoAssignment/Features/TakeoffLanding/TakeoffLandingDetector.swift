@@ -77,7 +77,9 @@ struct TakeoffLandingDetector {
     var velocityThresholdFraction = 0.25
 
     func detect(samples: [PoseFrameSample]) -> [FootContactEvent] {
-        let sorted = samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        let sorted = Self.identityCorrected(
+            samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        )
         guard sorted.count >= 5 else { return [] }
 
         let leftRuns = footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY))
@@ -157,11 +159,79 @@ struct TakeoffLandingDetector {
 
     /// Per-foot airborne run counts, for tuning diagnostics.
     func runCounts(samples: [PoseFrameSample]) -> (left: Int, right: Int) {
-        let sorted = samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        let sorted = Self.identityCorrected(
+            samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        )
         return (
             footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY)).count,
             footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY)).count
         )
+    }
+
+    /// Vision's left/right labels are not identities: in side view they
+    /// swap when the feet cross in swing-through, which fragments each
+    /// foot's signal. Reassign the two ankles frame by frame to the
+    /// previous positions (nearest in X), and drop ankle samples whose
+    /// confidence is too low to trust.
+    static func identityCorrected(
+        _ samples: [PoseFrameSample]
+    ) -> [PoseFrameSample] {
+        var result: [PoseFrameSample] = []
+        var previousLeftX: Double?
+        var previousRightX: Double?
+        for sample in samples {
+            var corrected = sample
+            if let confidence = sample.leftAnkleConfidence, confidence < 0.3 {
+                corrected = PoseFrameSample(
+                    moment: corrected.moment, leftAnkleY: nil,
+                    rightAnkleY: corrected.rightAnkleY, hipY: corrected.hipY,
+                    leftAnkleX: nil, rightAnkleX: corrected.rightAnkleX,
+                    leftKneeY: corrected.leftKneeY,
+                    rightKneeY: corrected.rightKneeY,
+                    leftAnkleConfidence: corrected.leftAnkleConfidence,
+                    rightAnkleConfidence: corrected.rightAnkleConfidence
+                )
+            }
+            if let confidence = sample.rightAnkleConfidence, confidence < 0.3 {
+                corrected = PoseFrameSample(
+                    moment: corrected.moment,
+                    leftAnkleY: corrected.leftAnkleY, rightAnkleY: nil,
+                    hipY: corrected.hipY,
+                    leftAnkleX: corrected.leftAnkleX, rightAnkleX: nil,
+                    leftKneeY: corrected.leftKneeY,
+                    rightKneeY: corrected.rightKneeY,
+                    leftAnkleConfidence: corrected.leftAnkleConfidence,
+                    rightAnkleConfidence: corrected.rightAnkleConfidence
+                )
+            }
+            if let leftX = corrected.leftAnkleX,
+               let rightX = corrected.rightAnkleX,
+               let previousLeft = previousLeftX,
+               let previousRight = previousRightX {
+                let straight = abs(leftX - previousLeft)
+                    + abs(rightX - previousRight)
+                let swapped = abs(rightX - previousLeft)
+                    + abs(leftX - previousRight)
+                if swapped < straight {
+                    corrected = PoseFrameSample(
+                        moment: corrected.moment,
+                        leftAnkleY: corrected.rightAnkleY,
+                        rightAnkleY: corrected.leftAnkleY,
+                        hipY: corrected.hipY,
+                        leftAnkleX: corrected.rightAnkleX,
+                        rightAnkleX: corrected.leftAnkleX,
+                        leftKneeY: corrected.rightKneeY,
+                        rightKneeY: corrected.leftKneeY,
+                        leftAnkleConfidence: corrected.rightAnkleConfidence,
+                        rightAnkleConfidence: corrected.leftAnkleConfidence
+                    )
+                }
+            }
+            if let leftX = corrected.leftAnkleX { previousLeftX = leftX }
+            if let rightX = corrected.rightAnkleX { previousRightX = rightX }
+            result.append(corrected)
+        }
+        return result
     }
 
     private func otherFootOccluded(
