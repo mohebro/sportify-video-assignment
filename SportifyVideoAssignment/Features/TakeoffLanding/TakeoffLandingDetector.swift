@@ -154,7 +154,89 @@ struct TakeoffLandingDetector {
                 }
             }
         }
+        if feet.count == 2 {
+            recoverFlightsFromHip(
+                samples: sorted, feet: feet,
+                coverage: coverage, events: &events
+            )
+        }
         return deduplicated(events)
+    }
+
+    /// Flight is ballistic: the hip-height peak sits inside the flight
+    /// phase and hip cycles count the flights. When ankle overlap fails
+    /// but a clear hip arc exists, recover the flight from the per-foot
+    /// runs around the peak. The hip validates and recovers; the event
+    /// frames still come from the feet.
+    private func recoverFlightsFromHip(
+        samples: [PoseFrameSample],
+        feet: [[FootRun]],
+        coverage: Double,
+        events: inout [FootContactEvent]
+    ) {
+        let hips = samples.map(\.hipY)
+        let valid = hips.compactMap { $0 }
+        guard valid.count >= 5 else { return }
+        let baseline = percentile(valid, 0.10)
+        let peak = percentile(valid, 0.95)
+        let range = peak - baseline
+        guard range > 0.01 else { return }
+        let threshold = baseline + 0.6 * range
+
+        var peakIndices: [Int] = []
+        for index in samples.indices {
+            guard let hip = hips[index], hip > threshold else { continue }
+            let previous = index > 0 ? (hips[index - 1] ?? 0) : 0
+            let next = index + 1 < samples.count ? (hips[index + 1] ?? 0) : 0
+            guard hip >= previous, hip >= next else { continue }
+            if let last = peakIndices.last,
+               samples[index].moment.timestampSeconds
+                   - samples[last].moment.timestampSeconds < 0.25 {
+                if hip > (hips[last] ?? 0) {
+                    peakIndices[peakIndices.count - 1] = index
+                }
+                continue
+            }
+            peakIndices.append(index)
+        }
+
+        let flights = stride(from: 0, to: events.count - 1, by: 2).map {
+            (events[$0].moment.frameIndex, events[$0 + 1].moment.frameIndex)
+        }
+        for peakIndex in peakIndices {
+            let frame = samples[peakIndex].moment.frameIndex
+            if flights.contains(where: { frame >= $0.0 && frame <= $0.1 }) {
+                continue
+            }
+            func nearestRun(_ runs: [FootRun]) -> FootRun? {
+                runs.min {
+                    abs(($0.takeoffIndex ?? 0) - peakIndex)
+                        < abs(($1.takeoffIndex ?? 0) - peakIndex)
+                }
+            }
+            guard let first = nearestRun(feet[0]),
+                  let second = nearestRun(feet[1]),
+                  let firstTakeoff = first.takeoffIndex,
+                  let secondTakeoff = second.takeoffIndex,
+                  let firstLanding = first.landingIndex,
+                  let secondLanding = second.landingIndex,
+                  abs(firstTakeoff - peakIndex) <= samples.count / 10 + 5,
+                  abs(secondTakeoff - peakIndex) <= samples.count / 10 + 5
+            else { continue }
+            let takeoff = max(firstTakeoff, secondTakeoff)
+            let landing = min(firstLanding, secondLanding)
+            guard landing > takeoff,
+                  peakIndex >= takeoff, peakIndex <= landing
+            else { continue }
+            events.append(FootContactEvent(
+                kind: .takeoff, moment: samples[takeoff].moment,
+                confidence: coverage * 0.8
+            ))
+            events.append(FootContactEvent(
+                kind: .landing, moment: samples[landing].moment,
+                confidence: coverage * 0.8
+            ))
+        }
     }
 
     /// Per-foot airborne run counts, for tuning diagnostics.
