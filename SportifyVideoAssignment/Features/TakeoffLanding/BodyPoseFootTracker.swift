@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import Vision
 
-/// Vision adapter: turns one video frame into a `FootHeightSample`.
+/// Vision adapter: turns one video frame into a `PoseFrameSample`.
 ///
 /// Kept separate from `TakeoffLandingDetector` so the detection logic stays
 /// pure and unit-testable with synthetic signals, and so the pose source
@@ -19,10 +19,10 @@ struct BodyPoseFootTracker {
         orientation = Self.orientation(for: preferredTransform)
     }
 
-    /// Returns the lower ankle's normalised height, or nil when no person
-    /// with a confident ankle is visible in this frame. Missing samples are
-    /// expected (occlusion, motion blur) and handled by the detector.
-    func sample(from pixelBuffer: CVPixelBuffer, moment: FrameMoment) -> FootHeightSample? {
+    /// Returns both ankles' and the hips' normalised heights for the most
+    /// confidently seen person, or nil when nobody is visible. Individual
+    /// joints may be missing; the detector handles partial samples.
+    func sample(from pixelBuffer: CVPixelBuffer, moment: FrameMoment) -> PoseFrameSample? {
         let request = VNDetectHumanBodyPoseRequest()
         let handler = VNImageRequestHandler(
             cvPixelBuffer: pixelBuffer,
@@ -38,24 +38,40 @@ struct BodyPoseFootTracker {
             return nil
         }
 
+        func joint(
+            _ name: VNHumanBodyPoseObservation.JointName,
+            in observation: VNHumanBodyPoseObservation
+        ) -> Double? {
+            guard let point = try? observation.recognizedPoint(name),
+                  point.confidence >= 0.1
+            else { return nil }
+            return Double(point.location.y)
+        }
+
         // With several people in frame, follow the one whose ankles are
         // seen most confidently; the athlete is the subject of the video.
-        var best: (confidence: Float, lowestAnkleY: Double)?
+        var best: (score: Float, sample: PoseFrameSample)?
         for observation in observations {
-            // Either ankle may be occluded (side view, rope, other leg);
-            // use whichever are visible rather than dropping the frame.
-            let ankles = [VNHumanBodyPoseObservation.JointName.leftAnkle, .rightAnkle]
-                .compactMap { try? observation.recognizedPoint($0) }
-                .filter { $0.confidence >= 0.1 }
-            guard let lowest = ankles.map(\.location.y).min(),
-                  let confidence = ankles.map(\.confidence).min()
-            else { continue }
-            if best == nil || confidence > best!.confidence {
-                best = (confidence, Double(lowest))
+            let left = joint(.leftAnkle, in: observation)
+            let right = joint(.rightAnkle, in: observation)
+            guard left != nil || right != nil else { continue }
+            let hips = [joint(.leftHip, in: observation), joint(.rightHip, in: observation)]
+                .compactMap { $0 }
+            let sample = PoseFrameSample(
+                moment: moment,
+                leftAnkleY: left,
+                rightAnkleY: right,
+                hipY: hips.isEmpty ? nil : hips.reduce(0, +) / Double(hips.count)
+            )
+            let score = [try? observation.recognizedPoint(.leftAnkle),
+                         try? observation.recognizedPoint(.rightAnkle)]
+                .compactMap { $0?.confidence }
+                .min() ?? 0
+            if best == nil || score > best!.score {
+                best = (score, sample)
             }
         }
-        guard let best else { return nil }
-        return FootHeightSample(moment: moment, lowestAnkleY: best.lowestAnkleY)
+        return best?.sample
     }
 
     static func orientation(

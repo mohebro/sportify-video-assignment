@@ -1,15 +1,16 @@
 import Foundation
 
-/// One frame's foot signal: the normalised height of the lower ankle.
+/// One frame's pose signal: normalised heights of both ankles and the hips.
 ///
 /// Vision reports normalised coordinates with the origin at the bottom-left,
-/// so a larger `lowestAnkleY` means the foot is higher above the ground.
-/// The lower of the two ankles is used because takeoff is defined by the
-/// *last* foot leaving the ground and landing by the *first* foot touching
-/// it; both are governed by whichever foot is lowest.
-struct FootHeightSample: Equatable {
+/// so a larger value means higher above the ground. Either ankle may be
+/// missing in a frame (occlusion, motion blur); the detector works with
+/// whichever foot is visible and prefers both when available.
+struct PoseFrameSample: Equatable {
     let moment: FrameMoment
-    let lowestAnkleY: Double
+    let leftAnkleY: Double?
+    let rightAnkleY: Double?
+    let hipY: Double?
 }
 
 enum FootContactEventKind: String, Equatable {
@@ -20,28 +21,36 @@ enum FootContactEventKind: String, Equatable {
 struct FootContactEvent: Equatable, Identifiable {
     let kind: FootContactEventKind
     let moment: FrameMoment
+    /// 0...1, from pose-sample coverage around the event.
+    let confidence: Double
 
     var id: String { "\(kind.rawValue)-\(moment.frameIndex)" }
 }
 
-/// Detects takeoff and landing frames from an ankle-height signal.
+/// Detects takeoff and landing frames from ankle height + velocity signals.
 ///
 /// The detector is deliberately independent of Vision, AVFoundation and any
 /// particular video: it consumes normalised samples and calibrates itself
 /// per video, so the same code works at any frame rate, resolution or
 /// camera distance. All durations are in seconds, never frame counts.
 ///
-/// Method:
+/// Method, per foot:
 /// 1. Estimate the contact baseline from a low percentile of ankle heights
-///    (the feet spend part of every skip on the ground) and the jump range
-///    from a high percentile. Thresholds are fractions of that range.
-/// 2. Smooth the signal over a short time window to suppress joint jitter.
-/// 3. Find sustained airborne runs above the high threshold (hysteresis),
+///    and the jump range from a high percentile; thresholds are fractions
+///    of that range (per-video auto-calibration, no hard-coded heights).
+/// 2. Find sustained airborne runs above the high threshold (hysteresis),
 ///    merging runs separated by implausibly short contact and discarding
 ///    runs too short to be a real jump.
-/// 4. For each airborne run, takeoff is the last frame at or below the low
-///    threshold before it, and landing is the first such frame after it —
-///    matching the assignment's definitions of last/first contact frame.
+/// 3. Refine the exact contact frames with vertical velocity. Height alone
+///    is biased because the ankle is not the toe: the heel rises before
+///    takeoff and the toe touches before the ankle settles. Takeoff is the
+///    frame where upward velocity first exceeds a fraction of the foot's
+///    peak velocity; landing is the first frame where downward velocity
+///    has stopped near the baseline.
+///
+/// The two feet are then combined by the assignment's definitions: takeoff
+/// is when the *last* foot leaves (the later per-foot takeoff) and landing
+/// is when the *first* foot touches (the earlier per-foot landing).
 struct TakeoffLandingDetector {
     /// Shortest airborne phase accepted as a jump, in seconds.
     var minimumAirborneDuration = 0.06
@@ -49,71 +58,193 @@ struct TakeoffLandingDetector {
     var minimumContactDuration = 0.04
     /// Smoothing window in seconds; kept short so event frames stay sharp.
     var smoothingWindow = 0.03
-    /// A gap in samples longer than this splits the signal into segments.
-    var maximumSampleGap = 0.15
+    /// How far from an airborne run to search for the exact contact frame.
+    var refinementWindow = 0.15
 
-    func detect(samples: [FootHeightSample]) -> [FootContactEvent] {
+    func detect(samples: [PoseFrameSample]) -> [FootContactEvent] {
         let sorted = samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
         guard sorted.count >= 5 else { return [] }
 
+        let leftRuns = footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY))
+        let rightRuns = footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY))
+        let feet = [leftRuns, rightRuns].filter { !$0.isEmpty }
+        guard !feet.isEmpty else { return [] }
+
+        let coverage = Double(
+            sorted.filter { $0.leftAnkleY != nil || $0.rightAnkleY != nil }.count
+        ) / Double(sorted.count)
+
         var events: [FootContactEvent] = []
-        for segment in segments(of: sorted) {
-            events.append(contentsOf: detect(in: segment))
-        }
-        return events
-    }
-
-    // MARK: - Segments
-
-    private func segments(of samples: [FootHeightSample]) -> [[FootHeightSample]] {
-        var result: [[FootHeightSample]] = []
-        var current: [FootHeightSample] = []
-        for sample in samples {
-            if let last = current.last,
-               sample.moment.timestampSeconds - last.moment.timestampSeconds > maximumSampleGap {
-                result.append(current)
-                current = []
+        if feet.count == 1 {
+            for run in feet[0] {
+                appendEvents(run: run, samples: sorted, confidence: coverage, to: &events)
             }
-            current.append(sample)
-        }
-        if !current.isEmpty { result.append(current) }
-        return result.filter { $0.count >= 5 }
-    }
-
-    // MARK: - Detection in one segment
-
-    private func detect(in samples: [FootHeightSample]) -> [FootContactEvent] {
-        let heights = samples.map(\.lowestAnkleY)
-        let baseline = percentile(heights, 0.10)
-        let peak = percentile(heights, 0.95)
-        let range = peak - baseline
-        // No meaningful vertical travel: the subject never leaves the ground.
-        guard range > 0.01 else { return [] }
-
-        let lowThreshold = baseline + max(0.08 * range, 0.004)
-        let highThreshold = baseline + max(0.35 * range, 0.012)
-        let smoothed = smoothedHeights(samples)
-
-        let runs = airborneRuns(samples: samples, heights: smoothed, above: highThreshold)
-        var events: [FootContactEvent] = []
-        for run in runs {
-            if let takeoff = lastContactIndex(
-                in: smoothed, before: run.lowerBound, atOrBelow: lowThreshold
-            ) {
-                events.append(FootContactEvent(kind: .takeoff, moment: samples[takeoff].moment))
-            }
-            if let landing = firstContactIndex(
-                in: smoothed, from: run.upperBound, atOrBelow: lowThreshold
-            ) {
-                events.append(FootContactEvent(kind: .landing, moment: samples[landing].moment))
+        } else {
+            // Global airborne phase = overlap of one run from each foot.
+            for first in feet[0] {
+                for second in feet[1] {
+                    guard let firstTakeoff = first.takeoffIndex,
+                          let secondTakeoff = second.takeoffIndex
+                    else { continue }
+                    let takeoff = max(firstTakeoff, secondTakeoff)
+                    let landings = [first.landingIndex, second.landingIndex]
+                        .compactMap { $0 }
+                    guard let landing = landings.min(), landing > takeoff else {
+                        continue
+                    }
+                    events.append(FootContactEvent(
+                        kind: .takeoff,
+                        moment: sorted[takeoff].moment,
+                        confidence: coverage
+                    ))
+                    events.append(FootContactEvent(
+                        kind: .landing,
+                        moment: sorted[landing].moment,
+                        confidence: coverage
+                    ))
+                }
             }
         }
         return deduplicated(events)
     }
 
+    private func appendEvents(
+        run: FootRun,
+        samples: [PoseFrameSample],
+        confidence: Double,
+        to events: inout [FootContactEvent]
+    ) {
+        if let takeoff = run.takeoffIndex {
+            events.append(FootContactEvent(
+                kind: .takeoff, moment: samples[takeoff].moment, confidence: confidence
+            ))
+        }
+        if let landing = run.landingIndex {
+            events.append(FootContactEvent(
+                kind: .landing, moment: samples[landing].moment, confidence: confidence
+            ))
+        }
+    }
+
+    // MARK: - Per-foot detection
+
+    private struct FootRun {
+        var takeoffIndex: Int?
+        var landingIndex: Int?
+    }
+
+    private func footRuns(
+        samples: [PoseFrameSample], heights: [Double?]
+    ) -> [FootRun] {
+        let valid = heights.compactMap { $0 }
+        guard valid.count >= 5 else { return [] }
+
+        let baseline = percentile(valid, 0.10)
+        let peak = percentile(valid, 0.95)
+        let range = peak - baseline
+        // No meaningful vertical travel: this foot never leaves the ground.
+        guard range > 0.01 else { return [] }
+
+        let lowThreshold = baseline + max(0.08 * range, 0.004)
+        let highThreshold = baseline + max(0.35 * range, 0.012)
+        let smoothed = smoothedHeights(samples: samples, heights: heights, fallback: baseline)
+        let velocities = forwardVelocities(samples: samples, heights: heights)
+        let peakVelocity = percentile(velocities.map { abs($0) }, 0.95)
+        let velocityThreshold = max(0.25 * peakVelocity, 0.02)
+
+        let runs = airborneRuns(
+            samples: samples, heights: smoothed, above: highThreshold
+        )
+        return runs.map { run in
+            FootRun(
+                takeoffIndex: refineTakeoff(
+                    runStart: run.lowerBound,
+                    samples: samples,
+                    heights: smoothed,
+                    velocities: velocities,
+                    velocityThreshold: velocityThreshold,
+                    lowThreshold: lowThreshold
+                ),
+                landingIndex: refineLanding(
+                    runEnd: run.upperBound,
+                    samples: samples,
+                    heights: smoothed,
+                    velocities: velocities,
+                    velocityThreshold: velocityThreshold,
+                    lowThreshold: lowThreshold,
+                    range: range
+                )
+            )
+        }
+    }
+
+    /// Last contact frame: where upward velocity first becomes decisive.
+    /// Slow heel-raise velocity stays below the threshold, so the frame
+    /// found is toe-off, not the start of the heel raise.
+    private func refineTakeoff(
+        runStart: Int,
+        samples: [PoseFrameSample],
+        heights: [Double],
+        velocities: [Double],
+        velocityThreshold: Double,
+        lowThreshold: Double
+    ) -> Int? {
+        var candidate: Int?
+        var index = runStart - 1
+        while index >= 0,
+              samples[runStart].moment.timestampSeconds
+                  - samples[index].moment.timestampSeconds <= refinementWindow {
+            if velocities[index] > velocityThreshold {
+                candidate = index
+            } else if candidate != nil {
+                break
+            }
+            index -= 1
+        }
+        if let candidate { return candidate }
+        // Fallback: last frame at or below the low height threshold.
+        index = runStart - 1
+        while index >= 0 {
+            if heights[index] <= lowThreshold { return index }
+            index -= 1
+        }
+        return nil
+    }
+
+    /// First contact frame: where downward velocity has stopped while the
+    /// ankle is back near its baseline. The toe touches while the ankle is
+    /// still above baseline, so waiting for the height threshold alone
+    /// would report landing late.
+    private func refineLanding(
+        runEnd: Int,
+        samples: [PoseFrameSample],
+        heights: [Double],
+        velocities: [Double],
+        velocityThreshold: Double,
+        lowThreshold: Double,
+        range: Double
+    ) -> Int? {
+        var index = runEnd
+        while index < samples.count,
+              samples[index].moment.timestampSeconds
+                  - samples[runEnd - 1].moment.timestampSeconds <= refinementWindow {
+            if velocities[index] >= -velocityThreshold,
+               heights[index] <= lowThreshold + 0.25 * range {
+                return index
+            }
+            index += 1
+        }
+        index = runEnd
+        while index < samples.count {
+            if heights[index] <= lowThreshold { return index }
+            index += 1
+        }
+        return nil
+    }
+
     /// Index ranges (lower..<upper) of sustained airborne phases.
     private func airborneRuns(
-        samples: [FootHeightSample],
+        samples: [PoseFrameSample],
         heights: [Double],
         above threshold: Double
     ) -> [Range<Int>] {
@@ -131,8 +262,6 @@ struct TakeoffLandingDetector {
             raw.append(runStart..<heights.count)
         }
 
-        // Merge runs separated by a contact phase too short to be real
-        // (a single noisy frame dipping below the threshold mid-jump).
         var merged: [Range<Int>] = []
         for run in raw {
             if let last = merged.last,
@@ -145,34 +274,11 @@ struct TakeoffLandingDetector {
             }
         }
 
-        // Discard runs too short to be a jump (joint jitter spikes).
         return merged.filter { run in
-            let duration = samples[run.upperBound - 1].moment.timestampSeconds
+            samples[run.upperBound - 1].moment.timestampSeconds
                 - samples[run.lowerBound].moment.timestampSeconds
-            return duration >= minimumAirborneDuration
+                >= minimumAirborneDuration
         }
-    }
-
-    private func lastContactIndex(
-        in heights: [Double], before index: Int, atOrBelow threshold: Double
-    ) -> Int? {
-        var candidate = index - 1
-        while candidate >= 0 {
-            if heights[candidate] <= threshold { return candidate }
-            candidate -= 1
-        }
-        return nil
-    }
-
-    private func firstContactIndex(
-        in heights: [Double], from index: Int, atOrBelow threshold: Double
-    ) -> Int? {
-        var candidate = index
-        while candidate < heights.count {
-            if heights[candidate] <= threshold { return candidate }
-            candidate += 1
-        }
-        return nil
     }
 
     private func deduplicated(_ events: [FootContactEvent]) -> [FootContactEvent] {
@@ -188,28 +294,47 @@ struct TakeoffLandingDetector {
 
     // MARK: - Signal helpers
 
-    private func smoothedHeights(_ samples: [FootHeightSample]) -> [Double] {
+    private func smoothedHeights(
+        samples: [PoseFrameSample], heights: [Double?], fallback: Double
+    ) -> [Double] {
         let radius = smoothingWindow / 2
-        return samples.indices.map { index in
+        var result: [Double] = []
+        var last = fallback
+        for index in samples.indices {
             let centre = samples[index].moment.timestampSeconds
             var sum = 0.0
             var count = 0
-            var neighbour = index
-            while neighbour >= 0,
-                  centre - samples[neighbour].moment.timestampSeconds <= radius {
-                sum += samples[neighbour].lowestAnkleY
-                count += 1
-                neighbour -= 1
+            for neighbour in samples.indices
+            where abs(samples[neighbour].moment.timestampSeconds - centre) <= radius {
+                if let height = heights[neighbour] {
+                    sum += height
+                    count += 1
+                }
             }
-            neighbour = index + 1
-            while neighbour < samples.count,
-                  samples[neighbour].moment.timestampSeconds - centre <= radius {
-                sum += samples[neighbour].lowestAnkleY
-                count += 1
-                neighbour += 1
-            }
-            return sum / Double(count)
+            if count > 0 { last = sum / Double(count) }
+            result.append(last)
         }
+        return result
+    }
+
+    /// Forward-difference velocity in normalised units per second.
+    /// Raw heights are used: smoothing would shift the velocity onset
+    /// earlier than the real contact change.
+    private func forwardVelocities(
+        samples: [PoseFrameSample], heights: [Double?]
+    ) -> [Double] {
+        var result = [Double](repeating: 0, count: samples.count)
+        for index in 0..<max(0, samples.count - 1) {
+            guard let current = heights[index], let next = heights[index + 1] else {
+                continue
+            }
+            let dt = samples[index + 1].moment.timestampSeconds
+                - samples[index].moment.timestampSeconds
+            if dt > 0 {
+                result[index] = (next - current) / dt
+            }
+        }
+        return result
     }
 
     private func percentile(_ values: [Double], _ fraction: Double) -> Double {

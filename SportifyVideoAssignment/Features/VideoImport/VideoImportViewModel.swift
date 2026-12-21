@@ -147,10 +147,9 @@ final class VideoImportViewModel: ObservableObject {
         analysisSummary = Self.summary(samples: footSamples.samples, frames: count)
     }
 
-    private static func summary(samples: [FootHeightSample], frames: Int) -> String {
-        guard let lowest = samples.map(\.lowestAnkleY).min(),
-              let highest = samples.map(\.lowestAnkleY).max()
-        else {
+    private static func summary(samples: [PoseFrameSample], frames: Int) -> String {
+        let heights = samples.flatMap { [$0.leftAnkleY, $0.rightAnkleY].compactMap { $0 } }
+        guard let lowest = heights.min(), let highest = heights.max() else {
             return "Pose samples: 0/\(frames) frames"
         }
         return String(
@@ -163,7 +162,7 @@ final class VideoImportViewModel: ObservableObject {
     /// only the event frames as images. Two passes keep memory flat: the
     /// first pass stores one small sample per frame, never the frames.
     private func detectContactEvents(
-        samples: [FootHeightSample],
+        samples: [PoseFrameSample],
         in url: URL,
         metadata: VideoMetadata
     ) async throws -> [DetectedContactEvent] {
@@ -208,7 +207,7 @@ struct DetectedContactEvent: Identifiable {
 }
 
 private final class FootSampleBox {
-    var samples: [FootHeightSample] = []
+    var samples: [PoseFrameSample] = []
 }
 
 private final class EventImageBox {

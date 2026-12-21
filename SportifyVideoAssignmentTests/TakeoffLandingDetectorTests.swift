@@ -14,9 +14,10 @@ final class TakeoffLandingDetectorTests: XCTestCase {
         airborneDuration: Double = 0.30,
         baseline: Double = 0.10,
         peak: Double = 0.19,
-        noise: Double = 0
-    ) -> (samples: [FootHeightSample], takeoffs: [Int], landings: [Int]) {
-        var samples: [FootHeightSample] = []
+        noise: Double = 0,
+        heelRaiseFrames: Int = 0
+    ) -> (samples: [PoseFrameSample], takeoffs: [Int], landings: [Int]) {
+        var samples: [PoseFrameSample] = []
         var takeoffs: [Int] = []
         var landings: [Int] = []
         var frame = 0
@@ -30,12 +31,14 @@ final class TakeoffLandingDetectorTests: XCTestCase {
         }
 
         func append(height: Double) {
-            samples.append(FootHeightSample(
+            samples.append(PoseFrameSample(
                 moment: FrameMoment(
                     frameIndex: frame,
                     timestampSeconds: Double(frame) / framesPerSecond
                 ),
-                lowestAnkleY: height + nextNoise()
+                leftAnkleY: height + nextNoise(),
+                rightAnkleY: height + 0.005 + nextNoise(),
+                hipY: height + 0.35
             ))
             frame += 1
         }
@@ -44,7 +47,16 @@ final class TakeoffLandingDetectorTests: XCTestCase {
         let airborneFrames = max(1, Int((airborneDuration * framesPerSecond).rounded()))
 
         for _ in 0..<jumps {
-            for _ in 0..<contactFrames { append(height: baseline) }
+            for step in 0..<contactFrames {
+                // Heel raises before toe-off: the ankle rises slowly while
+                // the toe is still on the ground.
+                var height = baseline
+                if heelRaiseFrames > 0, step >= contactFrames - heelRaiseFrames {
+                    height += 0.012 * Double(step - (contactFrames - heelRaiseFrames) + 1)
+                        / Double(heelRaiseFrames)
+                }
+                append(height: height)
+            }
             takeoffs.append(frame - 1)
             for step in 1...airborneFrames {
                 let phase = Double(step) / Double(airborneFrames + 1)
@@ -111,9 +123,11 @@ final class TakeoffLandingDetectorTests: XCTestCase {
 
     func testNoJumpProducesNoEvents() {
         let samples = (0..<90).map { frame in
-            FootHeightSample(
+            PoseFrameSample(
                 moment: FrameMoment(frameIndex: frame, timestampSeconds: Double(frame) / 30),
-                lowestAnkleY: 0.10
+                leftAnkleY: 0.10,
+                rightAnkleY: 0.105,
+                hipY: 0.45
             )
         }
         XCTAssertTrue(detector.detect(samples: samples).isEmpty)
@@ -137,5 +151,35 @@ final class TakeoffLandingDetectorTests: XCTestCase {
             XCTAssertNotEqual(previous.kind, next.kind)
             XCTAssertLessThan(previous.moment.frameIndex, next.moment.frameIndex)
         }
+    }
+}
+
+extension TakeoffLandingDetectorTests {
+    func testHeelRaiseDoesNotMoveTakeoffEarlier() {
+        let signal = skippingSignal(framesPerSecond: 30, jumps: 3, heelRaiseFrames: 2)
+        let events = detector.detect(samples: signal.samples)
+        XCTAssertEqual(
+            events.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            signal.takeoffs
+        )
+        XCTAssertEqual(
+            events.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            signal.landings
+        )
+    }
+
+    func testSingleVisibleFootStillDetects() {
+        let signal = skippingSignal(framesPerSecond: 30, jumps: 3)
+        let oneFoot = signal.samples.map { sample in
+            PoseFrameSample(
+                moment: sample.moment,
+                leftAnkleY: sample.leftAnkleY,
+                rightAnkleY: nil,
+                hipY: sample.hipY
+            )
+        }
+        let events = detector.detect(samples: oneFoot)
+        XCTAssertEqual(events.filter { $0.kind == .takeoff }.count, 3)
+        XCTAssertEqual(events.filter { $0.kind == .landing }.count, 3)
     }
 }
