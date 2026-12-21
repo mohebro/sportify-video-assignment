@@ -56,8 +56,14 @@ struct VideoImportView: View {
                 }
             }
 
-            if !viewModel.contactEvents.isEmpty {
+            if let summary = viewModel.analysisSummary {
                 Section("Takeoff / Landing") {
+                    Text(summary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if viewModel.contactEvents.isEmpty {
+                        Text("No takeoff or landing detected.")
+                    }
                     ForEach(viewModel.contactEvents) { event in
                         VStack(alignment: .leading, spacing: 8) {
                             LabeledContent(

@@ -12,6 +12,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var isProcessing = false
     @Published var errorMessage: String?
     @Published private(set) var contactEvents: [DetectedContactEvent] = []
+    @Published private(set) var analysisSummary: String?
 
     private let extractor = VideoFrameExtractor()
     private var processingTask: Task<Void, Never>?
@@ -74,6 +75,7 @@ final class VideoImportViewModel: ObservableObject {
         progress = 0
         errorMessage = nil
         contactEvents = []
+        analysisSummary = nil
         isProcessing = true
         return generation
     }
@@ -142,6 +144,19 @@ final class VideoImportViewModel: ObservableObject {
         )
         guard current == generation else { return }
         contactEvents = detected
+        analysisSummary = Self.summary(samples: footSamples.samples, frames: count)
+    }
+
+    private static func summary(samples: [FootHeightSample], frames: Int) -> String {
+        guard let lowest = samples.map(\.lowestAnkleY).min(),
+              let highest = samples.map(\.lowestAnkleY).max()
+        else {
+            return "Pose samples: 0/\(frames) frames"
+        }
+        return String(
+            format: "Pose samples: %d/%d frames · ankle height %.3f–%.3f",
+            samples.count, frames, lowest, highest
+        )
     }
 
     /// Runs the detector, then streams the video a second time to capture

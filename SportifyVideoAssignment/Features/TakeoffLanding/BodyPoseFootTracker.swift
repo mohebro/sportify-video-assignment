@@ -42,12 +42,14 @@ struct BodyPoseFootTracker {
         // seen most confidently; the athlete is the subject of the video.
         var best: (confidence: Float, lowestAnkleY: Double)?
         for observation in observations {
-            guard let left = try? observation.recognizedPoint(.leftAnkle),
-                  let right = try? observation.recognizedPoint(.rightAnkle)
+            // Either ankle may be occluded (side view, rope, other leg);
+            // use whichever are visible rather than dropping the frame.
+            let ankles = [VNHumanBodyPoseObservation.JointName.leftAnkle, .rightAnkle]
+                .compactMap { try? observation.recognizedPoint($0) }
+                .filter { $0.confidence >= 0.1 }
+            guard let lowest = ankles.map(\.location.y).min(),
+                  let confidence = ankles.map(\.confidence).min()
             else { continue }
-            let confidence = min(left.confidence, right.confidence)
-            guard confidence >= 0.2 else { continue }
-            let lowest = min(left.location.y, right.location.y)
             if best == nil || confidence > best!.confidence {
                 best = (confidence, Double(lowest))
             }
