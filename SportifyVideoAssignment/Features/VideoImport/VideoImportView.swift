@@ -118,6 +118,20 @@ struct VideoImportView: View {
                                     .accessibilityLabel(
                                         "\(event.title) frame \(event.moment.frameIndex)"
                                     )
+                                // Save or share the labelled event frame.
+                                ShareLink(
+                                    item: Image(uiImage: image),
+                                    preview: SharePreview(
+                                        "\(event.title) frame "
+                                            + "\(event.moment.frameIndex)",
+                                        image: Image(uiImage: image)
+                                    )
+                                ) {
+                                    Label(
+                                        "Save / share frame",
+                                        systemImage: "square.and.arrow.up"
+                                    )
+                                }
                             }
                         }
                     }

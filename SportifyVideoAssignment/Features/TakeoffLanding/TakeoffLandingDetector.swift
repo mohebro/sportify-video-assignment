@@ -14,8 +14,6 @@ struct PoseFrameSample: Equatable {
     /// Diagnostics for identity continuity and swing/stance separation.
     var leftAnkleX: Double? = nil
     var rightAnkleX: Double? = nil
-    var leftKneeY: Double? = nil
-    var rightKneeY: Double? = nil
     var leftAnkleConfidence: Double? = nil
     var rightAnkleConfidence: Double? = nil
 }
@@ -60,6 +58,12 @@ struct FootContactEvent: Equatable, Identifiable {
 /// a flight phase is the overlap of both feet's airborne intervals, so
 /// takeoff is the *last* foot to leave and landing the *first* to touch,
 /// matching the assignment's definitions.
+///
+/// Every constant below is either a fraction of a per-video calibrated
+/// range (height, velocity, hip arc), a physical duration in seconds,
+/// or a generic Vision confidence floor. None is an absolute height,
+/// frame count or per-video adjustment: the defaults are fixed and the
+/// same for every video, which is what keeps the detector general.
 struct TakeoffLandingDetector {
     /// Shortest airborne phase accepted as a jump, in seconds.
     var minimumAirborneDuration = 0.06
@@ -137,6 +141,7 @@ struct TakeoffLandingDetector {
                 if otherFootOccluded(
                     during: run, samples: sorted, heights: sorted.map(\.rightAnkleY)
                 ) {
+                    // Single-foot evidence only: discount confidence.
                     appendEvents(
                         run: run, samples: sorted,
                         confidence: coverage * 0.6, to: &events
@@ -147,6 +152,7 @@ struct TakeoffLandingDetector {
                 if otherFootOccluded(
                     during: run, samples: sorted, heights: sorted.map(\.leftAnkleY)
                 ) {
+                    // Single-foot evidence only: discount confidence.
                     appendEvents(
                         run: run, samples: sorted,
                         confidence: coverage * 0.6, to: &events
@@ -177,10 +183,17 @@ struct TakeoffLandingDetector {
         let hips = samples.map(\.hipY)
         let valid = hips.compactMap { $0 }
         guard valid.count >= 5 else { return }
+        // Percentiles, not min/max, so a few mis-tracked frames cannot
+        // move the calibration. The 10th percentile sits inside stance
+        // (each foot is down for a substantial share of the cycle) and
+        // the 95th near the top of swing.
         let baseline = percentile(valid, 0.10)
         let peak = percentile(valid, 0.95)
         let range = peak - baseline
         guard range > 0.01 else { return }
+        // A real flight arc rises well clear of the hip's standing
+        // level; 60% of the calibrated hip range separates arcs from
+        // the small hip bobbing of double support.
         let threshold = baseline + 0.6 * range
 
         var peakIndices: [Int] = []
@@ -220,8 +233,13 @@ struct TakeoffLandingDetector {
                   let secondTakeoff = second.takeoffIndex,
                   let firstLanding = first.landingIndex,
                   let secondLanding = second.landingIndex,
-                  abs(firstTakeoff - peakIndex) <= samples.count / 10 + 5,
-                  abs(secondTakeoff - peakIndex) <= samples.count / 10 + 5
+                  // Each foot's takeoff must belong to the same step
+                  // cycle as the hip peak: within 0.75 s, in seconds
+                  // like every other duration in the detector.
+                  abs(samples[firstTakeoff].moment.timestampSeconds
+                      - samples[peakIndex].moment.timestampSeconds) <= 0.75,
+                  abs(samples[secondTakeoff].moment.timestampSeconds
+                      - samples[peakIndex].moment.timestampSeconds) <= 0.75
             else { continue }
             let takeoff = max(firstTakeoff, secondTakeoff)
             let landing = min(firstLanding, secondLanding)
@@ -230,6 +248,8 @@ struct TakeoffLandingDetector {
             else { continue }
             events.append(FootContactEvent(
                 kind: .takeoff, moment: samples[takeoff].moment,
+                // Recovered from the hip arc rather than direct ankle
+                // overlap, so confidence is discounted.
                 confidence: coverage * 0.8
             ))
             events.append(FootContactEvent(
@@ -258,6 +278,8 @@ struct TakeoffLandingDetector {
     static func identityCorrected(
         _ samples: [PoseFrameSample]
     ) -> [PoseFrameSample] {
+        // 0.3 is a generic floor for trusting a Vision joint at all;
+        // below it the reported position is mostly guesswork.
         var result: [PoseFrameSample] = []
         var previousLeftX: Double?
         var previousRightX: Double?
@@ -268,8 +290,6 @@ struct TakeoffLandingDetector {
                     moment: corrected.moment, leftAnkleY: nil,
                     rightAnkleY: corrected.rightAnkleY, hipY: corrected.hipY,
                     leftAnkleX: nil, rightAnkleX: corrected.rightAnkleX,
-                    leftKneeY: corrected.leftKneeY,
-                    rightKneeY: corrected.rightKneeY,
                     leftAnkleConfidence: corrected.leftAnkleConfidence,
                     rightAnkleConfidence: corrected.rightAnkleConfidence
                 )
@@ -280,8 +300,6 @@ struct TakeoffLandingDetector {
                     leftAnkleY: corrected.leftAnkleY, rightAnkleY: nil,
                     hipY: corrected.hipY,
                     leftAnkleX: corrected.leftAnkleX, rightAnkleX: nil,
-                    leftKneeY: corrected.leftKneeY,
-                    rightKneeY: corrected.rightKneeY,
                     leftAnkleConfidence: corrected.leftAnkleConfidence,
                     rightAnkleConfidence: corrected.rightAnkleConfidence
                 )
@@ -302,8 +320,6 @@ struct TakeoffLandingDetector {
                         hipY: corrected.hipY,
                         leftAnkleX: corrected.rightAnkleX,
                         rightAnkleX: corrected.leftAnkleX,
-                        leftKneeY: corrected.rightKneeY,
-                        rightKneeY: corrected.leftKneeY,
                         leftAnkleConfidence: corrected.rightAnkleConfidence,
                         rightAnkleConfidence: corrected.leftAnkleConfidence
                     )
@@ -316,7 +332,9 @@ struct TakeoffLandingDetector {
         return result
     }
 
-    /// Frames where the ankle height actually varies in a ±0.25 s window.
+    /// Frames where the ankle height actually varies in a ±0.25 s
+    /// window (one step cycle). Variation above 0.01 of the frame
+    /// height counts as movement; standing jitter stays below it.
     static func activeIndices(
         samples: [PoseFrameSample], heights: [Double?]
     ) -> [Int] {
@@ -344,6 +362,8 @@ struct TakeoffLandingDetector {
               landing > takeoff
         else { return false }
         let visible = (takeoff...landing).filter { heights[$0] != nil }.count
+        // Seen for less than half the run: the foot's state during the
+        // run is genuinely unknown, so it cannot veto the other foot.
         return Double(visible) / Double(landing - takeoff + 1) < 0.5
     }
 
@@ -391,6 +411,8 @@ struct TakeoffLandingDetector {
         // No meaningful vertical travel: this foot never leaves the ground.
         guard range > 0.01 else { return [] }
 
+        // Absolute floors keep the thresholds above pose jitter when
+        // the athlete is far from the camera and the range is tiny.
         let lowThreshold = baseline + max(lowThresholdFraction * range, 0.004)
         let highThreshold = baseline + max(highThresholdFraction * range, 0.012)
         let smoothed = smoothedHeights(samples: samples, heights: heights, fallback: baseline)
@@ -398,6 +420,8 @@ struct TakeoffLandingDetector {
             samples: samples, heights: heights, positionsX: positionsX
         )
         let peakVelocity = percentile(velocities.map { abs($0) }, 0.95)
+        // The floor is in normalised heights per second: below it,
+        // apparent motion is indistinguishable from joint jitter.
         let velocityThreshold = max(velocityThresholdFraction * peakVelocity, 0.02)
 
         let runs = airborneRuns(
@@ -477,6 +501,8 @@ struct TakeoffLandingDetector {
         for index in samples.indices
         where abs(samples[index].moment.timestampSeconds - centre)
             <= refinementWindow {
+            // Downward motion stopped while the ankle is back in the
+            // lowest quarter of its range: the toe has touched.
             if velocities[index] >= -velocityThreshold,
                heights[index] <= lowThreshold + 0.25 * range,
                index > 0, velocities[index - 1] < -velocityThreshold {
@@ -633,6 +659,10 @@ struct TakeoffLandingDetector {
         samples: [PoseFrameSample], heights: [Double?],
         positionsX: [Double?] = []
     ) -> [Double] {
+        // ±0.025 s: long enough to average out frame-to-frame jitter,
+        // short enough not to blur the contact transition. At low
+        // frame rates the nearest sample on each side is always used,
+        // so velocity never degenerates to zero.
         let halfWindow = 0.025
         var result = [Double](repeating: 0, count: samples.count)
         for index in samples.indices {

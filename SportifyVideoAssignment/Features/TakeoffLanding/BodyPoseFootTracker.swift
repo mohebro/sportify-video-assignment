@@ -84,8 +84,6 @@ struct BodyPoseFootTracker {
                 hipY: hips.isEmpty ? nil : hips.reduce(0, +) / Double(hips.count),
                 leftAnkleX: jointX(.leftAnkle, in: observation),
                 rightAnkleX: jointX(.rightAnkle, in: observation),
-                leftKneeY: joint(.leftKnee, in: observation),
-                rightKneeY: joint(.rightKnee, in: observation),
                 leftAnkleConfidence: jointConfidence(.leftAnkle, in: observation),
                 rightAnkleConfidence: jointConfidence(.rightAnkle, in: observation)
             )

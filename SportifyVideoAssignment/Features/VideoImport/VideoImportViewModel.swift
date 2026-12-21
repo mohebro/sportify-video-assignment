@@ -14,26 +14,32 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var contactEvents: [DetectedContactEvent] = []
     @Published private(set) var analysisSummary: String?
 
-    // Detector tuning, exposed so thresholds can be explored on a real
-    // video without re-importing it. Defaults are the detector's defaults.
+#if DEBUG
+    // Detector tuning, exposed in debug builds only so threshold
+    // sensitivity can be explored on a real video without re-importing
+    // it. The shipped defaults are the detector's fixed defaults and
+    // are never adjusted per video.
     @Published var minimumAirborneDuration = 0.06
     @Published var minimumContactDuration = 0.04
     @Published var highThresholdFraction = 0.35
     @Published var velocityThresholdFraction = 0.25
+#endif
 
     private var lastSamples: [PoseFrameSample] = []
     private var thumbnails: [Int: Data] = [:]
 
     private var detector: TakeoffLandingDetector {
         var detector = TakeoffLandingDetector()
+#if DEBUG
         detector.minimumAirborneDuration = minimumAirborneDuration
         detector.minimumContactDuration = minimumContactDuration
         detector.highThresholdFraction = highThresholdFraction
         detector.velocityThresholdFraction = velocityThresholdFraction
+#endif
         return detector
     }
 
-    /// Re-runs detection on the retained pose samples after tuning changes.
+    /// Re-runs detection on the retained pose samples.
     func rerunDetection() {
         guard !lastSamples.isEmpty, let frameCount else { return }
         contactEvents = detector.detect(samples: lastSamples).map { event in
@@ -46,10 +52,11 @@ final class VideoImportViewModel: ObservableObject {
         analysisSummary = summary(samples: lastSamples, frames: frameCount)
     }
 
+#if DEBUG
     /// CSV of pose samples for offline analysis. Numbers only, no video:
     /// frame, timestamp, left/right ankle and hip normalised heights.
     func poseSamplesCSV() -> String {
-        var lines = ["frame,time,leftAnkleY,rightAnkleY,hipY,leftAnkleX,rightAnkleX,leftKneeY,rightKneeY,leftConf,rightConf"]
+        var lines = ["frame,time,leftAnkleY,rightAnkleY,hipY,leftAnkleX,rightAnkleX,leftConf,rightConf"]
         for sample in lastSamples {
             func field(_ value: Double?) -> String {
                 value.map { String(format: "%.4f", $0) } ?? ""
@@ -59,8 +66,7 @@ final class VideoImportViewModel: ObservableObject {
                     + String(format: "%.3f", sample.moment.timestampSeconds)
                     + ",\(field(sample.leftAnkleY)),\(field(sample.rightAnkleY))"
                     + ",\(field(sample.hipY)),\(field(sample.leftAnkleX))"
-                    + ",\(field(sample.rightAnkleX)),\(field(sample.leftKneeY))"
-                    + ",\(field(sample.rightKneeY))"
+                    + ",\(field(sample.rightAnkleX))"
                     + ",\(field(sample.leftAnkleConfidence))"
                     + ",\(field(sample.rightAnkleConfidence))"
             )
@@ -74,6 +80,7 @@ final class VideoImportViewModel: ObservableObject {
         highThresholdFraction = 0.35
         velocityThresholdFraction = 0.25
     }
+#endif
 
     private let extractor = VideoFrameExtractor()
     private var processingTask: Task<Void, Never>?
@@ -218,6 +225,8 @@ final class VideoImportViewModel: ObservableObject {
     }
 
     private func summary(samples: [PoseFrameSample], frames: Int) -> String {
+#if DEBUG
+        // Developer diagnostics for tuning and offline analysis.
         let heights = samples.flatMap { [$0.leftAnkleY, $0.rightAnkleY].compactMap { $0 } }
         guard let lowest = heights.min(), let highest = heights.max() else {
             return "Pose samples: 0/\(frames) frames"
@@ -229,6 +238,11 @@ final class VideoImportViewModel: ObservableObject {
             samples.count, frames, lowest, highest,
             runs.left, runs.right, contactEvents.count
         )
+#else
+        let takeoffs = contactEvents.filter { $0.kind == .takeoff }.count
+        let landings = contactEvents.filter { $0.kind == .landing }.count
+        return "\(takeoffs) takeoffs · \(landings) landings"
+#endif
     }
 
 }

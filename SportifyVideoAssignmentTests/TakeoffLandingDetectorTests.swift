@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import SportifyVideoAssignment
 
@@ -258,7 +259,210 @@ extension TakeoffLandingDetectorTests {
             )
         }
         let events = detector.detect(samples: swapped)
-        XCTAssertEqual(events.filter { $0.kind == .takeoff }.count, 3)
-        XCTAssertEqual(events.filter { $0.kind == .landing }.count, 3)
+        XCTAssertEqual(
+            events.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            signal.takeoffs
+        )
+        XCTAssertEqual(
+            events.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            signal.landings
+        )
+    }
+}
+
+extension TakeoffLandingDetectorTests {
+    /// The feet's airborne intervals just touch, so the ankle-overlap
+    /// test rejects the flight. A clear hip arc over the same frames
+    /// recovers it, with event frames still coming from the feet and
+    /// reduced confidence. With a flat hip signal, nothing is invented.
+    func testHipArcRecoversFlightWhenAnkleOverlapJustMisses() {
+        func samples(hipArc: Bool) -> [PoseFrameSample] {
+            (0..<80).map { frame in
+                func height(airborne: ClosedRange<Int>) -> Double {
+                    guard airborne.contains(frame) else { return 0.10 }
+                    let progress = Double(frame - airborne.lowerBound + 1)
+                        / Double(airborne.count + 1)
+                    return 0.10 + 0.09 * 4 * progress * (1 - progress)
+                }
+                // Ballistic hip arc peaking at frame 21, inside the
+                // would-be flight phase.
+                let hipOffset = hipArc && abs(frame - 21) < 15
+                    ? 0.06 * (1 - pow(Double(frame - 21) / 15.0, 2))
+                    : 0
+                return PoseFrameSample(
+                    moment: FrameMoment(
+                        frameIndex: frame,
+                        timestampSeconds: Double(frame) / 30
+                    ),
+                    leftAnkleY: height(airborne: 10...20),
+                    rightAnkleY: height(airborne: 21...31) + 0.005,
+                    hipY: 0.45 + hipOffset
+                )
+            }
+        }
+
+        let recovered = detector.detect(samples: samples(hipArc: true))
+        XCTAssertEqual(
+            recovered.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            [20]
+        )
+        XCTAssertEqual(
+            recovered.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            [21]
+        )
+        // Recovered events carry lower confidence than direct overlap.
+        XCTAssertTrue(recovered.allSatisfy { $0.confidence < 1 })
+
+        XCTAssertTrue(detector.detect(samples: samples(hipArc: false)).isEmpty)
+    }
+
+    /// Long standing segments before and after the movement must not
+    /// dominate the calibration percentiles: the same jumps, shifted by
+    /// 300 standing frames on each side, give the same event frames.
+    func testLongStandingSegmentsDoNotSkewCalibration() {
+        let signal = skippingSignal(framesPerSecond: 30, jumps: 3)
+        let standing = 300
+        var samples: [PoseFrameSample] = []
+        func standingSample(frame: Int) -> PoseFrameSample {
+            PoseFrameSample(
+                moment: FrameMoment(
+                    frameIndex: frame,
+                    timestampSeconds: Double(frame) / 30
+                ),
+                leftAnkleY: 0.10,
+                rightAnkleY: 0.105,
+                hipY: 0.45
+            )
+        }
+        samples += (0..<standing).map(standingSample)
+        samples += signal.samples.map { sample in
+            PoseFrameSample(
+                moment: FrameMoment(
+                    frameIndex: sample.moment.frameIndex + standing,
+                    timestampSeconds: Double(sample.moment.frameIndex + standing) / 30
+                ),
+                leftAnkleY: sample.leftAnkleY,
+                rightAnkleY: sample.rightAnkleY,
+                hipY: sample.hipY
+            )
+        }
+        let end = standing + signal.samples.count
+        samples += (end..<(end + standing)).map(standingSample)
+
+        let events = detector.detect(samples: samples)
+        XCTAssertEqual(
+            events.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            signal.takeoffs.map { $0 + standing }
+        )
+        XCTAssertEqual(
+            events.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            signal.landings.map { $0 + standing }
+        )
+    }
+
+    /// With a slow vertical onset/offset (sin^4 bump), height alone
+    /// places both contact frames one frame late/early. Horizontal
+    /// swing motion — a stance foot is fixed, a swing foot moves fast —
+    /// sharpens both transitions by one frame toward the true contact.
+    func testHorizontalMotionSharpensContactFrames() {
+        func samples(withX: Bool) -> [PoseFrameSample] {
+            var result: [PoseFrameSample] = []
+            for cycle in 0..<3 {
+                for phase in 0..<40 {
+                    let frame = cycle * 40 + phase
+                    var height = 0.10
+                    var positionX = 0.10 + Double(cycle) * 0.15
+                    if (10...24).contains(phase) {
+                        let progress = Double(phase - 9) / 16.0
+                        height = 0.10
+                            + 0.09 * pow(sin(Double.pi * progress), 4)
+                        positionX += 0.15 * Double(phase - 9) / 15.0
+                    } else if phase > 24 {
+                        positionX += 0.15
+                    }
+                    result.append(PoseFrameSample(
+                        moment: FrameMoment(
+                            frameIndex: frame,
+                            timestampSeconds: Double(frame) / 30
+                        ),
+                        leftAnkleY: height,
+                        rightAnkleY: height + 0.005,
+                        hipY: 0.45,
+                        leftAnkleX: withX ? positionX : nil,
+                        rightAnkleX: withX ? positionX + 0.05 : nil
+                    ))
+                }
+            }
+            return result
+        }
+
+        let withX = detector.detect(samples: samples(withX: true))
+        XCTAssertEqual(
+            withX.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            [11, 51, 91]
+        )
+        XCTAssertEqual(
+            withX.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            [23, 63, 103]
+        )
+
+        let withoutX = detector.detect(samples: samples(withX: false))
+        XCTAssertEqual(
+            withoutX.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            [12, 52, 92]
+        )
+        XCTAssertEqual(
+            withoutX.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            [22, 62, 102]
+        )
+    }
+
+    /// A two-frame pose gap inside a jump is interpolated and changes
+    /// nothing; a long gap over a whole jump is treated as unknown, so
+    /// that jump is missed rather than fabricated from carried-forward
+    /// heights.
+    func testShortGapInterpolatedLongGapNotFabricated() {
+        let signal = skippingSignal(framesPerSecond: 30, jumps: 3)
+        func hiding(frames: ClosedRange<Int>) -> [PoseFrameSample] {
+            signal.samples.map { sample in
+                guard frames.contains(sample.moment.frameIndex) else {
+                    return sample
+                }
+                return PoseFrameSample(
+                    moment: sample.moment,
+                    leftAnkleY: nil,
+                    rightAnkleY: nil,
+                    hipY: sample.hipY
+                )
+            }
+        }
+
+        let shortGap = detector.detect(
+            samples: hiding(
+                frames: (signal.takeoffs[0] + 3)...(signal.takeoffs[0] + 4)
+            )
+        )
+        XCTAssertEqual(
+            shortGap.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            signal.takeoffs
+        )
+        XCTAssertEqual(
+            shortGap.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            signal.landings
+        )
+
+        let longGap = detector.detect(
+            samples: hiding(
+                frames: (signal.takeoffs[1] - 1)...(signal.landings[1] + 1)
+            )
+        )
+        XCTAssertEqual(
+            longGap.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
+            [signal.takeoffs[0], signal.takeoffs[2]]
+        )
+        XCTAssertEqual(
+            longGap.filter { $0.kind == .landing }.map(\.moment.frameIndex),
+            [signal.landings[0], signal.landings[2]]
+        )
     }
 }
