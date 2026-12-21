@@ -93,8 +93,10 @@ struct TakeoffLandingDetector {
             // the overlap of the two feet's airborne intervals: takeoff is
             // the later per-foot takeoff (last foot to leave) and landing
             // is the earlier per-foot landing (first foot to touch).
-            for first in feet[0] {
-                for second in feet[1] {
+            var matchedFirst = Set<Int>()
+            var matchedSecond = Set<Int>()
+            for (firstIndex, first) in feet[0].enumerated() {
+                for (secondIndex, second) in feet[1].enumerated() {
                     guard let firstTakeoff = first.takeoffIndex,
                           let secondTakeoff = second.takeoffIndex,
                           let firstLanding = first.landingIndex,
@@ -104,6 +106,8 @@ struct TakeoffLandingDetector {
                     let landing = min(firstLanding, secondLanding)
                     // Require at least one frame with both feet airborne.
                     guard landing > takeoff + 1 else { continue }
+                    matchedFirst.insert(firstIndex)
+                    matchedSecond.insert(secondIndex)
                     events.append(FootContactEvent(
                         kind: .takeoff,
                         moment: sorted[takeoff].moment,
@@ -116,11 +120,24 @@ struct TakeoffLandingDetector {
                     ))
                 }
             }
-            // If one foot was mostly occluded, its runs cannot overlap;
-            // fall back to the visible foot rather than missing every jump.
-            if events.isEmpty {
-                let visible = feet.max { $0.count < $1.count } ?? []
-                for run in visible {
+            // A run with no overlapping counterpart still emits its events
+            // when the other foot was occluded during it: deleting a real
+            // jump is a certain miss. When the other foot was visible and
+            // on the ground, there was no flight phase and no event.
+            for (index, run) in feet[0].enumerated() where !matchedFirst.contains(index) {
+                if otherFootOccluded(
+                    during: run, samples: sorted, heights: sorted.map(\.rightAnkleY)
+                ) {
+                    appendEvents(
+                        run: run, samples: sorted,
+                        confidence: coverage * 0.6, to: &events
+                    )
+                }
+            }
+            for (index, run) in feet[1].enumerated() where !matchedSecond.contains(index) {
+                if otherFootOccluded(
+                    during: run, samples: sorted, heights: sorted.map(\.leftAnkleY)
+                ) {
                     appendEvents(
                         run: run, samples: sorted,
                         confidence: coverage * 0.6, to: &events
@@ -138,6 +155,18 @@ struct TakeoffLandingDetector {
             footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY)).count,
             footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY)).count
         )
+    }
+
+    private func otherFootOccluded(
+        during run: FootRun,
+        samples: [PoseFrameSample],
+        heights: [Double?]
+    ) -> Bool {
+        guard let takeoff = run.takeoffIndex, let landing = run.landingIndex,
+              landing > takeoff
+        else { return false }
+        let visible = (takeoff...landing).filter { heights[$0] != nil }.count
+        return Double(visible) / Double(landing - takeoff + 1) < 0.5
     }
 
     private func appendEvents(
