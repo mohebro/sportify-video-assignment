@@ -20,6 +20,23 @@ enum FrameImageConverter {
         return context.createCGImage(image, from: image.extent)
     }
 
+    /// Downscaled frame for result lists and tuning previews.
+    static func thumbnail(
+        from pixelBuffer: CVPixelBuffer,
+        preferredTransform: CGAffineTransform = .identity,
+        maxWidth: CGFloat = 480
+    ) -> CGImage? {
+        let image = CIImage(cvPixelBuffer: pixelBuffer)
+            .transformed(by: preferredTransform)
+        let width = image.extent.width
+        guard width > 0 else { return nil }
+        let scale = min(1, maxWidth / width)
+        let scaled = image.transformed(
+            by: CGAffineTransform(scaleX: scale, y: scale)
+        )
+        return context.createCGImage(scaled, from: scaled.extent)
+    }
+
     static func jpegData(
         from pixelBuffer: CVPixelBuffer,
         preferredTransform: CGAffineTransform = .identity,

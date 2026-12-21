@@ -86,6 +86,34 @@ struct VideoImportView: View {
                 }
             }
 
+            if viewModel.analysisSummary != nil {
+                Section("Detector tuning") {
+                    tuningSlider(
+                        "Min airborne (s)",
+                        value: $viewModel.minimumAirborneDuration,
+                        range: 0.02...0.15
+                    )
+                    tuningSlider(
+                        "Min contact (s)",
+                        value: $viewModel.minimumContactDuration,
+                        range: 0.01...0.12
+                    )
+                    tuningSlider(
+                        "Height threshold",
+                        value: $viewModel.highThresholdFraction,
+                        range: 0.10...0.60
+                    )
+                    tuningSlider(
+                        "Velocity threshold",
+                        value: $viewModel.velocityThresholdFraction,
+                        range: 0.05...0.50
+                    )
+                    Button("Reset tuning") {
+                        viewModel.resetTuning()
+                    }
+                }
+            }
+
             if let errorMessage = viewModel.errorMessage {
                 Section {
                     Text(errorMessage)
@@ -94,6 +122,10 @@ struct VideoImportView: View {
             }
         }
         .navigationTitle("Sportify Video")
+        .onChange(of: viewModel.minimumAirborneDuration) { _ in viewModel.rerunDetection() }
+        .onChange(of: viewModel.minimumContactDuration) { _ in viewModel.rerunDetection() }
+        .onChange(of: viewModel.highThresholdFraction) { _ in viewModel.rerunDetection() }
+        .onChange(of: viewModel.velocityThresholdFraction) { _ in viewModel.rerunDetection() }
         .onChange(of: photosItem) { newItem in
             guard let newItem else { return }
             Task {
@@ -118,6 +150,19 @@ struct VideoImportView: View {
             case .failure(let error):
                 viewModel.errorMessage = error.localizedDescription
             }
+        }
+    }
+}
+
+private extension VideoImportView {
+    func tuningSlider(
+        _ title: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>
+    ) -> some View {
+        VStack(alignment: .leading) {
+            LabeledContent(title, value: String(format: "%.3f", value.wrappedValue))
+            Slider(value: value, in: range)
         }
     }
 }

@@ -60,6 +60,12 @@ struct TakeoffLandingDetector {
     var smoothingWindow = 0.03
     /// How far from an airborne run to search for the exact contact frame.
     var refinementWindow = 0.15
+    /// Low height threshold as a fraction of the jump range.
+    var lowThresholdFraction = 0.08
+    /// High height threshold as a fraction of the jump range.
+    var highThresholdFraction = 0.35
+    /// Velocity threshold as a fraction of the foot's peak velocity.
+    var velocityThresholdFraction = 0.25
 
     func detect(samples: [PoseFrameSample]) -> [FootContactEvent] {
         let sorted = samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
@@ -108,6 +114,15 @@ struct TakeoffLandingDetector {
         return deduplicated(events)
     }
 
+    /// Per-foot airborne run counts, for tuning diagnostics.
+    func runCounts(samples: [PoseFrameSample]) -> (left: Int, right: Int) {
+        let sorted = samples.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        return (
+            footRuns(samples: sorted, heights: sorted.map(\.leftAnkleY)).count,
+            footRuns(samples: sorted, heights: sorted.map(\.rightAnkleY)).count
+        )
+    }
+
     private func appendEvents(
         run: FootRun,
         samples: [PoseFrameSample],
@@ -145,12 +160,12 @@ struct TakeoffLandingDetector {
         // No meaningful vertical travel: this foot never leaves the ground.
         guard range > 0.01 else { return [] }
 
-        let lowThreshold = baseline + max(0.08 * range, 0.004)
-        let highThreshold = baseline + max(0.35 * range, 0.012)
+        let lowThreshold = baseline + max(lowThresholdFraction * range, 0.004)
+        let highThreshold = baseline + max(highThresholdFraction * range, 0.012)
         let smoothed = smoothedHeights(samples: samples, heights: heights, fallback: baseline)
         let velocities = forwardVelocities(samples: samples, heights: heights)
         let peakVelocity = percentile(velocities.map { abs($0) }, 0.95)
-        let velocityThreshold = max(0.25 * peakVelocity, 0.02)
+        let velocityThreshold = max(velocityThresholdFraction * peakVelocity, 0.02)
 
         let runs = airborneRuns(
             samples: samples, heights: smoothed, above: highThreshold
