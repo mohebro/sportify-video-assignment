@@ -56,6 +56,30 @@ struct VideoImportView: View {
                 }
             }
 
+            if !viewModel.contactEvents.isEmpty {
+                Section("Takeoff / Landing") {
+                    ForEach(viewModel.contactEvents) { event in
+                        VStack(alignment: .leading, spacing: 8) {
+                            LabeledContent(
+                                event.title,
+                                value: "Frame \(event.moment.frameIndex) · "
+                                    + FrameTiming.formattedTimestamp(
+                                        seconds: event.moment.timestampSeconds
+                                    )
+                            )
+                            if let image = event.image {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .accessibilityLabel(
+                                        "\(event.title) frame \(event.moment.frameIndex)"
+                                    )
+                            }
+                        }
+                    }
+                }
+            }
+
             if let errorMessage = viewModel.errorMessage {
                 Section {
                     Text(errorMessage)

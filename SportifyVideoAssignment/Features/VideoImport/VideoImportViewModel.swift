@@ -11,6 +11,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var progress: Double = 0
     @Published private(set) var isProcessing = false
     @Published var errorMessage: String?
+    @Published private(set) var contactEvents: [DetectedContactEvent] = []
 
     private let extractor = VideoFrameExtractor()
     private var processingTask: Task<Void, Never>?
@@ -72,6 +73,7 @@ final class VideoImportViewModel: ObservableObject {
         firstFrameImage = nil
         progress = 0
         errorMessage = nil
+        contactEvents = []
         isProcessing = true
         return generation
     }
@@ -104,6 +106,10 @@ final class VideoImportViewModel: ObservableObject {
         self.metadata = metadata
 
         let firstFrame = FirstFrameBox()
+        let footSamples = FootSampleBox()
+        let tracker = BodyPoseFootTracker(
+            preferredTransform: metadata.preferredTransform
+        )
         let count = try await extractor.processFrames(
             in: url,
             progress: { [weak self] value in
@@ -121,11 +127,52 @@ final class VideoImportViewModel: ObservableObject {
                    ) {
                     firstFrame.image = UIImage(cgImage: cgImage)
                 }
+                if let sample = tracker.sample(
+                    from: frame.pixelBuffer, moment: frame.moment
+                ) {
+                    footSamples.samples.append(sample)
+                }
             }
         )
         guard current == generation else { return }
         frameCount = count
         firstFrameImage = firstFrame.image
+        let detected = try await detectContactEvents(
+            samples: footSamples.samples, in: url, metadata: metadata
+        )
+        guard current == generation else { return }
+        contactEvents = detected
+    }
+
+    /// Runs the detector, then streams the video a second time to capture
+    /// only the event frames as images. Two passes keep memory flat: the
+    /// first pass stores one small sample per frame, never the frames.
+    private func detectContactEvents(
+        samples: [FootHeightSample],
+        in url: URL,
+        metadata: VideoMetadata
+    ) async throws -> [DetectedContactEvent] {
+        let events = TakeoffLandingDetector().detect(samples: samples)
+        guard !events.isEmpty else { return [] }
+
+        let wanted = Set(events.map(\.moment.frameIndex))
+        let captured = EventImageBox()
+        _ = try await extractor.processFrames(in: url) { frame in
+            guard wanted.contains(frame.moment.frameIndex),
+                  let cgImage = FrameImageConverter.cgImage(
+                      from: frame.pixelBuffer,
+                      preferredTransform: metadata.preferredTransform
+                  )
+            else { return }
+            captured.images[frame.moment.frameIndex] = UIImage(cgImage: cgImage)
+        }
+        return events.map { event in
+            DetectedContactEvent(
+                kind: event.kind,
+                moment: event.moment,
+                image: captured.images[event.moment.frameIndex]
+            )
+        }
     }
 }
 
@@ -133,4 +180,22 @@ final class VideoImportViewModel: ObservableObject {
 /// without capturing a `var` across concurrency domains.
 private final class FirstFrameBox {
     var image: UIImage?
+}
+
+/// A detected takeoff/landing with its frame image for display and export.
+struct DetectedContactEvent: Identifiable {
+    let kind: FootContactEventKind
+    let moment: FrameMoment
+    let image: UIImage?
+
+    var id: String { "\(kind.rawValue)-\(moment.frameIndex)" }
+    var title: String { kind == .takeoff ? "Takeoff" : "Landing" }
+}
+
+private final class FootSampleBox {
+    var samples: [FootHeightSample] = []
+}
+
+private final class EventImageBox {
+    var images: [Int: UIImage] = [:]
 }
