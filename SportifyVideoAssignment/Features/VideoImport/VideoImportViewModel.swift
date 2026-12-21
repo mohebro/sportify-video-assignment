@@ -51,7 +51,6 @@ final class VideoImportViewModel: ObservableObject {
         minimumContactDuration = 0.04
         highThresholdFraction = 0.35
         velocityThresholdFraction = 0.25
-        rerunDetection()
     }
 
     private let extractor = VideoFrameExtractor()
