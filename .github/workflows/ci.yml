@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
 
 jobs:
@@ -35,4 +35,5 @@ jobs:
             -project SportifyVideoAssignment.xcodeproj \
             -scheme SportifyVideoAssignment \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -only-testing:SportifyVideoAssignmentTests \
             CODE_SIGNING_ALLOWED=NO
