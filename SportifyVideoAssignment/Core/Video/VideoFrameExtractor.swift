@@ -37,9 +37,11 @@ struct VideoFrameExtractor {
         let asset = AVURLAsset(url: url)
         let track = try await videoTrack(of: asset)
         let duration = try await asset.load(.duration)
-        let (frameRate, naturalSize, preferredTransform) = try await track.load(
-            .nominalFrameRate, .naturalSize, .preferredTransform
-        )
+        // Loaded one by one: the variadic multi-property `load` needs iOS 17,
+        // and this project targets iOS 16.
+        let frameRate = try await track.load(.nominalFrameRate)
+        let naturalSize = try await track.load(.naturalSize)
+        let preferredTransform = try await track.load(.preferredTransform)
         let displaySize = naturalSize.applying(preferredTransform)
         return VideoMetadata(
             durationSeconds: duration.seconds,
