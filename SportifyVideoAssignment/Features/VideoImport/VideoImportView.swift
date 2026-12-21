@@ -83,10 +83,8 @@ struct VideoImportView: View {
             allowedContentTypes: [.movie]
         ) { result in
             switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    viewModel.importFile(at: url)
-                }
+            case .success(let url):
+                viewModel.importFile(at: url)
             case .failure(let error):
                 viewModel.errorMessage = error.localizedDescription
             }
