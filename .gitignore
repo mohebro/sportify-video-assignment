@@ -1,0 +1,31 @@
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+Packages/
+Package.resolved
+*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+
+# macOS
+.DS_Store
+
+# Sportify assignment confidentiality:
+# The provided videos and any frames/screenshots derived from them
+# must never be committed to this public repository.
+*.mp4
+*.mov
+*.m4v
+DetectedFrames/
+Screenshots/
+ScreenRecordings/
