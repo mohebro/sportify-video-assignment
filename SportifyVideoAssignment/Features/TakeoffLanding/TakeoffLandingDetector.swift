@@ -149,7 +149,7 @@ struct TakeoffLandingDetector {
         return merged.filter { run in
             let duration = samples[run.upperBound - 1].moment.timestampSeconds
                 - samples[run.lowerBound].moment.timestampSeconds
-            return duration >= minimumAirborneDuration || run.count >= 3
+            return duration >= minimumAirborneDuration
         }
     }
 

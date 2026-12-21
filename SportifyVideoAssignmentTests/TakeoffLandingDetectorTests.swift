@@ -68,12 +68,8 @@ final class TakeoffLandingDetectorTests: XCTestCase {
         let landings = events.filter { $0.kind == .landing }.map(\.moment.frameIndex)
         XCTAssertEqual(takeoffs.count, 4)
         XCTAssertEqual(landings.count, 4)
-        for (detected, expected) in zip(takeoffs, signal.takeoffs) {
-            XCTAssertLessThanOrEqual(abs(detected - expected), 1)
-        }
-        for (detected, expected) in zip(landings, signal.landings) {
-            XCTAssertLessThanOrEqual(abs(detected - expected), 1)
-        }
+        XCTAssertEqual(takeoffs, signal.takeoffs)
+        XCTAssertEqual(landings, signal.landings)
     }
 
     func testSameEventsAt60And240fps() {
