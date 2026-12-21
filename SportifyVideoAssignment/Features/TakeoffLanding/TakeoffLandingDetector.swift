@@ -293,7 +293,10 @@ struct TakeoffLandingDetector {
             if velocities[index] >= -velocityThreshold,
                heights[index] <= lowThreshold + 0.25 * range,
                index > 0, velocities[index - 1] < -velocityThreshold {
-                return index
+                // Central-difference velocity at the contact frame still
+                // contains the fall before it, so the stop is observed one
+                // frame later; the contact frame is the previous one.
+                return index - 1
             }
         }
         var index = runEnd
