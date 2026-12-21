@@ -11,6 +11,13 @@ struct PoseFrameSample: Equatable {
     let leftAnkleY: Double?
     let rightAnkleY: Double?
     let hipY: Double?
+    /// Diagnostics for identity continuity and swing/stance separation.
+    var leftAnkleX: Double? = nil
+    var rightAnkleX: Double? = nil
+    var leftKneeY: Double? = nil
+    var rightKneeY: Double? = nil
+    var leftAnkleConfidence: Double? = nil
+    var rightAnkleConfidence: Double? = nil
 }
 
 enum FootContactEventKind: String, Equatable {
@@ -381,22 +388,54 @@ struct TakeoffLandingDetector {
     private func smoothedHeights(
         samples: [PoseFrameSample], heights: [Double?], fallback: Double
     ) -> [Double] {
+        // Fill missing samples honestly: interpolate gaps up to 0.1 s,
+        // and treat longer gaps as unknown (baseline), never carry a
+        // height forward. Carrying forward fabricates airborne time and
+        // stretches intervals across occlusions.
+        var filled = [Double](repeating: fallback, count: samples.count)
+        var index = 0
+        while index < samples.count {
+            if let height = heights[index] {
+                filled[index] = height
+                index += 1
+                continue
+            }
+            var end = index
+            while end < samples.count, heights[end] == nil {
+                end += 1
+            }
+            let before = index - 1
+            if before >= 0, end < samples.count,
+               let startHeight = heights[before], let endHeight = heights[end],
+               samples[end].moment.timestampSeconds
+                   - samples[before].moment.timestampSeconds <= 0.1 {
+                for gap in index..<end {
+                    let fraction = (
+                        samples[gap].moment.timestampSeconds
+                            - samples[before].moment.timestampSeconds
+                    ) / max(
+                        samples[end].moment.timestampSeconds
+                            - samples[before].moment.timestampSeconds, 0.001
+                    )
+                    filled[gap] = startHeight
+                        + (endHeight - startHeight) * fraction
+                }
+            }
+            index = end
+        }
+
         let radius = smoothingWindow / 2
         var result: [Double] = []
-        var last = fallback
-        for index in samples.indices {
-            let centre = samples[index].moment.timestampSeconds
+        for centre in samples.indices {
+            let time = samples[centre].moment.timestampSeconds
             var sum = 0.0
             var count = 0
             for neighbour in samples.indices
-            where abs(samples[neighbour].moment.timestampSeconds - centre) <= radius {
-                if let height = heights[neighbour] {
-                    sum += height
-                    count += 1
-                }
+            where abs(samples[neighbour].moment.timestampSeconds - time) <= radius {
+                sum += filled[neighbour]
+                count += 1
             }
-            if count > 0 { last = sum / Double(count) }
-            result.append(last)
+            result.append(count > 0 ? sum / Double(count) : fallback)
         }
         return result
     }

@@ -49,7 +49,7 @@ final class VideoImportViewModel: ObservableObject {
     /// CSV of pose samples for offline analysis. Numbers only, no video:
     /// frame, timestamp, left/right ankle and hip normalised heights.
     func poseSamplesCSV() -> String {
-        var lines = ["frame,time,leftAnkleY,rightAnkleY,hipY"]
+        var lines = ["frame,time,leftAnkleY,rightAnkleY,hipY,leftAnkleX,rightAnkleX,leftKneeY,rightKneeY,leftConf,rightConf"]
         for sample in lastSamples {
             func field(_ value: Double?) -> String {
                 value.map { String(format: "%.4f", $0) } ?? ""
@@ -58,7 +58,11 @@ final class VideoImportViewModel: ObservableObject {
                 "\(sample.moment.frameIndex),"
                     + String(format: "%.3f", sample.moment.timestampSeconds)
                     + ",\(field(sample.leftAnkleY)),\(field(sample.rightAnkleY))"
-                    + ",\(field(sample.hipY))"
+                    + ",\(field(sample.hipY)),\(field(sample.leftAnkleX))"
+                    + ",\(field(sample.rightAnkleX)),\(field(sample.leftKneeY))"
+                    + ",\(field(sample.rightKneeY))"
+                    + ",\(field(sample.leftAnkleConfidence))"
+                    + ",\(field(sample.rightAnkleConfidence))"
             )
         }
         return lines.joined(separator: "\n")

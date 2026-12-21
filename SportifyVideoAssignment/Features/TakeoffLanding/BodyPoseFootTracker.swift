@@ -48,6 +48,26 @@ struct BodyPoseFootTracker {
             return Double(point.location.y)
         }
 
+        func jointX(
+            _ name: VNHumanBodyPoseObservation.JointName,
+            in observation: VNHumanBodyPoseObservation
+        ) -> Double? {
+            guard let point = try? observation.recognizedPoint(name),
+                  point.confidence >= 0.1
+            else { return nil }
+            return Double(point.location.x)
+        }
+
+        func jointConfidence(
+            _ name: VNHumanBodyPoseObservation.JointName,
+            in observation: VNHumanBodyPoseObservation
+        ) -> Double? {
+            guard let point = try? observation.recognizedPoint(name) else {
+                return nil
+            }
+            return Double(point.confidence)
+        }
+
         // With several people in frame, follow the one whose ankles are
         // seen most confidently; the athlete is the subject of the video.
         var best: (score: Float, sample: PoseFrameSample)?
@@ -61,7 +81,13 @@ struct BodyPoseFootTracker {
                 moment: moment,
                 leftAnkleY: left,
                 rightAnkleY: right,
-                hipY: hips.isEmpty ? nil : hips.reduce(0, +) / Double(hips.count)
+                hipY: hips.isEmpty ? nil : hips.reduce(0, +) / Double(hips.count),
+                leftAnkleX: jointX(.leftAnkle, in: observation),
+                rightAnkleX: jointX(.rightAnkle, in: observation),
+                leftKneeY: joint(.leftKnee, in: observation),
+                rightKneeY: joint(.rightKnee, in: observation),
+                leftAnkleConfidence: jointConfidence(.leftAnkle, in: observation),
+                rightAnkleConfidence: jointConfidence(.rightAnkle, in: observation)
             )
             let score = [try? observation.recognizedPoint(.leftAnkle),
                          try? observation.recognizedPoint(.rightAnkle)]
