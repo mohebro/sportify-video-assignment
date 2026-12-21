@@ -1,0 +1,593 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		822A795830D94A0D00C403B7 /* SportifyVideoAssignmentApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822A795730D94A0D00C403B7 /* SportifyVideoAssignmentApp.swift */; };
+		822A795A30D94A0D00C403B7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822A795930D94A0D00C403B7 /* ContentView.swift */; };
+		822A795C30D94A1200C403B7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 822A795B30D94A1200C403B7 /* Assets.xcassets */; };
+		822A795F30D94A1200C403B7 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 822A795E30D94A1200C403B7 /* Preview Assets.xcassets */; };
+		822A796930D94A1200C403B7 /* SportifyVideoAssignmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822A796830D94A1200C403B7 /* SportifyVideoAssignmentTests.swift */; };
+		822A797330D94A1200C403B7 /* SportifyVideoAssignmentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822A797230D94A1200C403B7 /* SportifyVideoAssignmentUITests.swift */; };
+		822A797530D94A1200C403B7 /* SportifyVideoAssignmentUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822A797430D94A1200C403B7 /* SportifyVideoAssignmentUITestsLaunchTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		822A796530D94A1200C403B7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 822A794C30D94A0D00C403B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 822A795330D94A0D00C403B7;
+			remoteInfo = SportifyVideoAssignment;
+		};
+		822A796F30D94A1200C403B7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 822A794C30D94A0D00C403B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 822A795330D94A0D00C403B7;
+			remoteInfo = SportifyVideoAssignment;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		822A795430D94A0D00C403B7 /* SportifyVideoAssignment.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SportifyVideoAssignment.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		822A795730D94A0D00C403B7 /* SportifyVideoAssignmentApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportifyVideoAssignmentApp.swift; sourceTree = "<group>"; };
+		822A795930D94A0D00C403B7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		822A795B30D94A1200C403B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		822A795E30D94A1200C403B7 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		822A796430D94A1200C403B7 /* SportifyVideoAssignmentTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SportifyVideoAssignmentTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		822A796830D94A1200C403B7 /* SportifyVideoAssignmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportifyVideoAssignmentTests.swift; sourceTree = "<group>"; };
+		822A796E30D94A1200C403B7 /* SportifyVideoAssignmentUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SportifyVideoAssignmentUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		822A797230D94A1200C403B7 /* SportifyVideoAssignmentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportifyVideoAssignmentUITests.swift; sourceTree = "<group>"; };
+		822A797430D94A1200C403B7 /* SportifyVideoAssignmentUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportifyVideoAssignmentUITestsLaunchTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		822A795130D94A0D00C403B7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		822A796130D94A1200C403B7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		822A796B30D94A1200C403B7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		822A794B30D94A0D00C403B7 = {
+			isa = PBXGroup;
+			children = (
+				822A795630D94A0D00C403B7 /* SportifyVideoAssignment */,
+				822A796730D94A1200C403B7 /* SportifyVideoAssignmentTests */,
+				822A797130D94A1200C403B7 /* SportifyVideoAssignmentUITests */,
+				822A795530D94A0D00C403B7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		822A795530D94A0D00C403B7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				822A795430D94A0D00C403B7 /* SportifyVideoAssignment.app */,
+				822A796430D94A1200C403B7 /* SportifyVideoAssignmentTests.xctest */,
+				822A796E30D94A1200C403B7 /* SportifyVideoAssignmentUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		822A795630D94A0D00C403B7 /* SportifyVideoAssignment */ = {
+			isa = PBXGroup;
+			children = (
+				822A795730D94A0D00C403B7 /* SportifyVideoAssignmentApp.swift */,
+				822A795930D94A0D00C403B7 /* ContentView.swift */,
+				822A795B30D94A1200C403B7 /* Assets.xcassets */,
+				822A795D30D94A1200C403B7 /* Preview Content */,
+			);
+			path = SportifyVideoAssignment;
+			sourceTree = "<group>";
+		};
+		822A795D30D94A1200C403B7 /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				822A795E30D94A1200C403B7 /* Preview Assets.xcassets */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		822A796730D94A1200C403B7 /* SportifyVideoAssignmentTests */ = {
+			isa = PBXGroup;
+			children = (
+				822A796830D94A1200C403B7 /* SportifyVideoAssignmentTests.swift */,
+			);
+			path = SportifyVideoAssignmentTests;
+			sourceTree = "<group>";
+		};
+		822A797130D94A1200C403B7 /* SportifyVideoAssignmentUITests */ = {
+			isa = PBXGroup;
+			children = (
+				822A797230D94A1200C403B7 /* SportifyVideoAssignmentUITests.swift */,
+				822A797430D94A1200C403B7 /* SportifyVideoAssignmentUITestsLaunchTests.swift */,
+			);
+			path = SportifyVideoAssignmentUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		822A795330D94A0D00C403B7 /* SportifyVideoAssignment */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 822A797830D94A1200C403B7 /* Build configuration list for PBXNativeTarget "SportifyVideoAssignment" */;
+			buildPhases = (
+				822A795030D94A0D00C403B7 /* Sources */,
+				822A795130D94A0D00C403B7 /* Frameworks */,
+				822A795230D94A0D00C403B7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SportifyVideoAssignment;
+			productName = SportifyVideoAssignment;
+			productReference = 822A795430D94A0D00C403B7 /* SportifyVideoAssignment.app */;
+			productType = "com.apple.product-type.application";
+		};
+		822A796330D94A1200C403B7 /* SportifyVideoAssignmentTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 822A797B30D94A1200C403B7 /* Build configuration list for PBXNativeTarget "SportifyVideoAssignmentTests" */;
+			buildPhases = (
+				822A796030D94A1200C403B7 /* Sources */,
+				822A796130D94A1200C403B7 /* Frameworks */,
+				822A796230D94A1200C403B7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				822A796630D94A1200C403B7 /* PBXTargetDependency */,
+			);
+			name = SportifyVideoAssignmentTests;
+			productName = SportifyVideoAssignmentTests;
+			productReference = 822A796430D94A1200C403B7 /* SportifyVideoAssignmentTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		822A796D30D94A1200C403B7 /* SportifyVideoAssignmentUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 822A797E30D94A1200C403B7 /* Build configuration list for PBXNativeTarget "SportifyVideoAssignmentUITests" */;
+			buildPhases = (
+				822A796A30D94A1200C403B7 /* Sources */,
+				822A796B30D94A1200C403B7 /* Frameworks */,
+				822A796C30D94A1200C403B7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				822A797030D94A1200C403B7 /* PBXTargetDependency */,
+			);
+			name = SportifyVideoAssignmentUITests;
+			productName = SportifyVideoAssignmentUITests;
+			productReference = 822A796E30D94A1200C403B7 /* SportifyVideoAssignmentUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		822A794C30D94A0D00C403B7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1520;
+				LastUpgradeCheck = 1520;
+				TargetAttributes = {
+					822A795330D94A0D00C403B7 = {
+						CreatedOnToolsVersion = 15.2;
+					};
+					822A796330D94A1200C403B7 = {
+						CreatedOnToolsVersion = 15.2;
+						TestTargetID = 822A795330D94A0D00C403B7;
+					};
+					822A796D30D94A1200C403B7 = {
+						CreatedOnToolsVersion = 15.2;
+						TestTargetID = 822A795330D94A0D00C403B7;
+					};
+				};
+			};
+			buildConfigurationList = 822A794F30D94A0D00C403B7 /* Build configuration list for PBXProject "SportifyVideoAssignment" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 822A794B30D94A0D00C403B7;
+			productRefGroup = 822A795530D94A0D00C403B7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				822A795330D94A0D00C403B7 /* SportifyVideoAssignment */,
+				822A796330D94A1200C403B7 /* SportifyVideoAssignmentTests */,
+				822A796D30D94A1200C403B7 /* SportifyVideoAssignmentUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		822A795230D94A0D00C403B7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				822A795F30D94A1200C403B7 /* Preview Assets.xcassets in Resources */,
+				822A795C30D94A1200C403B7 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		822A796230D94A1200C403B7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		822A796C30D94A1200C403B7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		822A795030D94A0D00C403B7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				822A795A30D94A0D00C403B7 /* ContentView.swift in Sources */,
+				822A795830D94A0D00C403B7 /* SportifyVideoAssignmentApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		822A796030D94A1200C403B7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				822A796930D94A1200C403B7 /* SportifyVideoAssignmentTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		822A796A30D94A1200C403B7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				822A797330D94A1200C403B7 /* SportifyVideoAssignmentUITests.swift in Sources */,
+				822A797530D94A1200C403B7 /* SportifyVideoAssignmentUITestsLaunchTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		822A796630D94A1200C403B7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 822A795330D94A0D00C403B7 /* SportifyVideoAssignment */;
+			targetProxy = 822A796530D94A1200C403B7 /* PBXContainerItemProxy */;
+		};
+		822A797030D94A1200C403B7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 822A795330D94A0D00C403B7 /* SportifyVideoAssignment */;
+			targetProxy = 822A796F30D94A1200C403B7 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		822A797630D94A1200C403B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		822A797730D94A1200C403B7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		822A797930D94A1200C403B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"SportifyVideoAssignment/Preview Content\"";
+				DEVELOPMENT_TEAM = 4HZAHHV9VP;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohebro.SportifyVideoAssignment;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		822A797A30D94A1200C403B7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"SportifyVideoAssignment/Preview Content\"";
+				DEVELOPMENT_TEAM = 4HZAHHV9VP;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohebro.SportifyVideoAssignment;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		822A797C30D94A1200C403B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4HZAHHV9VP;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohebro.SportifyVideoAssignmentTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SportifyVideoAssignment.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SportifyVideoAssignment";
+			};
+			name = Debug;
+		};
+		822A797D30D94A1200C403B7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4HZAHHV9VP;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohebro.SportifyVideoAssignmentTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SportifyVideoAssignment.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SportifyVideoAssignment";
+			};
+			name = Release;
+		};
+		822A797F30D94A1200C403B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4HZAHHV9VP;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohebro.SportifyVideoAssignmentUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SportifyVideoAssignment;
+			};
+			name = Debug;
+		};
+		822A798030D94A1200C403B7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4HZAHHV9VP;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mohebro.SportifyVideoAssignmentUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SportifyVideoAssignment;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		822A794F30D94A0D00C403B7 /* Build configuration list for PBXProject "SportifyVideoAssignment" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				822A797630D94A1200C403B7 /* Debug */,
+				822A797730D94A1200C403B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		822A797830D94A1200C403B7 /* Build configuration list for PBXNativeTarget "SportifyVideoAssignment" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				822A797930D94A1200C403B7 /* Debug */,
+				822A797A30D94A1200C403B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		822A797B30D94A1200C403B7 /* Build configuration list for PBXNativeTarget "SportifyVideoAssignmentTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				822A797C30D94A1200C403B7 /* Debug */,
+				822A797D30D94A1200C403B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		822A797E30D94A1200C403B7 /* Build configuration list for PBXNativeTarget "SportifyVideoAssignmentUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				822A797F30D94A1200C403B7 /* Debug */,
+				822A798030D94A1200C403B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 822A794C30D94A0D00C403B7 /* Project object */;
+}
