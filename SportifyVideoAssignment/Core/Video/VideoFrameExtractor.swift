@@ -48,7 +48,8 @@ struct VideoFrameExtractor {
             displaySize: CGSize(
                 width: abs(displaySize.width),
                 height: abs(displaySize.height)
-            )
+            ),
+            preferredTransform: preferredTransform
         )
     }
 

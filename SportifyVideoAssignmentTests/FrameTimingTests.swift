@@ -76,7 +76,8 @@ final class FrameTimingTests: XCTestCase {
             durationSeconds: 4.0,
             nominalFrameRate: 30,
             naturalSize: CGSize(width: 1920, height: 1080),
-            displaySize: CGSize(width: 1920, height: 1080)
+            displaySize: CGSize(width: 1920, height: 1080),
+            preferredTransform: .identity
         )
         XCTAssertEqual(metadata.estimatedFrameCount, 120)
         XCTAssertEqual(metadata.resolutionText, "1920 × 1080")

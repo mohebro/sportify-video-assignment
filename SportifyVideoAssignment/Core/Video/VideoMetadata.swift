@@ -9,6 +9,8 @@ struct VideoMetadata: Equatable {
     let naturalSize: CGSize
     /// Size as the viewer sees it, after the track's preferred transform.
     let displaySize: CGSize
+    /// Rotation to apply so frames appear upright.
+    let preferredTransform: CGAffineTransform
 
     /// Rough frame count from duration × frame rate. The extractor counts
     /// the real frames while processing; this is only for display upfront.
