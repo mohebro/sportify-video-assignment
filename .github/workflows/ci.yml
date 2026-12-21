@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    name: Build & Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Pick the first available iPhone simulator on this runner,
+          # so the workflow survives simulator line-up changes
+          # between Xcode versions.
+          SIM_ID=$(xcrun simctl list devices available \
+            | grep -E 'iPhone' \
+            | head -n 1 \
+            | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')
+          echo "Using simulator: $SIM_ID"
+          xcodebuild test \
+            -project SportifyVideoAssignment.xcodeproj \
+            -scheme SportifyVideoAssignment \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO
