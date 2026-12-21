@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct VideoImportView: View {
@@ -51,6 +52,9 @@ struct VideoImportView: View {
                     }
                     Button("Reset tuning") {
                         viewModel.resetTuning()
+                    }
+                    Button("Copy pose samples (CSV)") {
+                        UIPasteboard.general.string = viewModel.poseSamplesCSV()
                     }
                 }
             }

@@ -46,6 +46,24 @@ final class VideoImportViewModel: ObservableObject {
         analysisSummary = summary(samples: lastSamples, frames: frameCount)
     }
 
+    /// CSV of pose samples for offline analysis. Numbers only, no video:
+    /// frame, timestamp, left/right ankle and hip normalised heights.
+    func poseSamplesCSV() -> String {
+        var lines = ["frame,time,leftAnkleY,rightAnkleY,hipY"]
+        for sample in lastSamples {
+            func field(_ value: Double?) -> String {
+                value.map { String(format: "%.4f", $0) } ?? ""
+            }
+            lines.append(
+                "\(sample.moment.frameIndex),"
+                    + String(format: "%.3f", sample.moment.timestampSeconds)
+                    + ",\(field(sample.leftAnkleY)),\(field(sample.rightAnkleY))"
+                    + ",\(field(sample.hipY))"
+            )
+        }
+        return lines.joined(separator: "\n")
+    }
+
     func resetTuning() {
         minimumAirborneDuration = 0.06
         minimumContactDuration = 0.04
