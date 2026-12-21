@@ -231,11 +231,11 @@ extension TakeoffLandingDetectorTests {
         }
         let events = detector.detect(samples: samples)
         XCTAssertEqual(
-            events.filter { $0.kind == .takeoff }.map(\\.moment.frameIndex),
+            events.filter { $0.kind == .takeoff }.map(\.moment.frameIndex),
             [14, 54, 94]
         )
         XCTAssertEqual(
-            events.filter { $0.kind == .landing }.map(\\.moment.frameIndex),
+            events.filter { $0.kind == .landing }.map(\.moment.frameIndex),
             [25, 65, 105]
         )
     }
