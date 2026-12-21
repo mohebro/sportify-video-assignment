@@ -183,3 +183,23 @@ extension TakeoffLandingDetectorTests {
         XCTAssertEqual(events.filter { $0.kind == .landing }.count, 3)
     }
 }
+
+extension TakeoffLandingDetectorTests {
+    func testOccludedFootRunStillEmitsEvents() {
+        let signal = skippingSignal(framesPerSecond: 30, jumps: 3)
+        // Hide the right foot for the whole second jump.
+        let occluded = signal.samples.map { sample -> PoseFrameSample in
+            let frame = sample.moment.frameIndex
+            let hidden = frame >= signal.takeoffs[1] && frame <= signal.landings[1]
+            return PoseFrameSample(
+                moment: sample.moment,
+                leftAnkleY: sample.leftAnkleY,
+                rightAnkleY: hidden ? nil : sample.rightAnkleY,
+                hipY: sample.hipY
+            )
+        }
+        let events = detector.detect(samples: occluded)
+        XCTAssertEqual(events.filter { $0.kind == .takeoff }.count, 3)
+        XCTAssertEqual(events.filter { $0.kind == .landing }.count, 3)
+    }
+}

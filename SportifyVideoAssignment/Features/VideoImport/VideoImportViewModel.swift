@@ -22,7 +22,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published var velocityThresholdFraction = 0.25
 
     private var lastSamples: [PoseFrameSample] = []
-    private var thumbnails: [Int: UIImage] = [:]
+    private var thumbnails: [Int: Data] = [:]
 
     private var detector: TakeoffLandingDetector {
         var detector = TakeoffLandingDetector()
@@ -40,7 +40,7 @@ final class VideoImportViewModel: ObservableObject {
             DetectedContactEvent(
                 kind: event.kind,
                 moment: event.moment,
-                image: thumbnails[event.moment.frameIndex]
+                image: thumbnails[event.moment.frameIndex].flatMap(UIImage.init(data:))
             )
         }
         analysisSummary = summary(samples: lastSamples, frames: frameCount)
@@ -170,12 +170,15 @@ final class VideoImportViewModel: ObservableObject {
                    ) {
                     firstFrame.image = UIImage(cgImage: cgImage)
                 }
-                if let thumbnail = FrameImageConverter.thumbnail(
-                    from: frame.pixelBuffer,
-                    preferredTransform: metadata.preferredTransform
-                ) {
-                    footSamples.thumbnails[frame.moment.frameIndex] =
-                        UIImage(cgImage: thumbnail)
+                // Retain JPEG previews under a hard byte cap so tuning can
+                // re-detect instantly without holding decoded bitmaps.
+                if footSamples.thumbnailBytes < 24_000_000,
+                   let thumbnail = FrameImageConverter.thumbnailJPEG(
+                       from: frame.pixelBuffer,
+                       preferredTransform: metadata.preferredTransform
+                   ) {
+                    footSamples.thumbnails[frame.moment.frameIndex] = thumbnail
+                    footSamples.thumbnailBytes += thumbnail.count
                 }
                 if let sample = tracker.sample(
                     from: frame.pixelBuffer, moment: frame.moment
@@ -226,5 +229,6 @@ struct DetectedContactEvent: Identifiable {
 
 private final class FootSampleBox {
     var samples: [PoseFrameSample] = []
-    var thumbnails: [Int: UIImage] = [:]
+    var thumbnails: [Int: Data] = [:]
+    var thumbnailBytes = 0
 }

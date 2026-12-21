@@ -86,29 +86,51 @@ struct TakeoffLandingDetector {
                 appendEvents(run: run, samples: sorted, confidence: coverage, to: &events)
             }
         } else {
-            // Global airborne phase = overlap of one run from each foot.
+            // Pair runs from the two feet that belong to the same jump.
+            // A run whose counterpart was occluded still emits its events
+            // at lower confidence: deleting a real jump is a certain miss,
+            // while a single-foot estimate is off by at most the small
+            // phase difference between the feet in two-foot skipping.
+            var unmatchedRight = feet[1]
             for first in feet[0] {
-                for second in feet[1] {
+                let partnerIndex = unmatchedRight.firstIndex { second in
                     guard let firstTakeoff = first.takeoffIndex,
                           let secondTakeoff = second.takeoffIndex
-                    else { continue }
-                    let takeoff = max(firstTakeoff, secondTakeoff)
+                    else { return false }
+                    return abs(
+                        sorted[firstTakeoff].moment.timestampSeconds
+                            - sorted[secondTakeoff].moment.timestampSeconds
+                    ) < 0.20
+                }
+                if let partnerIndex {
+                    let second = unmatchedRight.remove(at: partnerIndex)
+                    let takeoff = max(first.takeoffIndex!, second.takeoffIndex!)
                     let landings = [first.landingIndex, second.landingIndex]
                         .compactMap { $0 }
-                    guard let landing = landings.min(), landing > takeoff else {
+                    if let landing = landings.min(), landing > takeoff {
+                        events.append(FootContactEvent(
+                            kind: .takeoff,
+                            moment: sorted[takeoff].moment,
+                            confidence: coverage
+                        ))
+                        events.append(FootContactEvent(
+                            kind: .landing,
+                            moment: sorted[landing].moment,
+                            confidence: coverage
+                        ))
                         continue
                     }
-                    events.append(FootContactEvent(
-                        kind: .takeoff,
-                        moment: sorted[takeoff].moment,
-                        confidence: coverage
-                    ))
-                    events.append(FootContactEvent(
-                        kind: .landing,
-                        moment: sorted[landing].moment,
-                        confidence: coverage
-                    ))
                 }
+                appendEvents(
+                    run: first, samples: sorted,
+                    confidence: coverage * 0.6, to: &events
+                )
+            }
+            for second in unmatchedRight {
+                appendEvents(
+                    run: second, samples: sorted,
+                    confidence: coverage * 0.6, to: &events
+                )
             }
         }
         return deduplicated(events)
