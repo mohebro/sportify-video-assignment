@@ -61,7 +61,7 @@ struct TakeoffLandingDetector {
     /// Smoothing window in seconds; kept short so event frames stay sharp.
     var smoothingWindow = 0.03
     /// How far from an airborne run to search for the exact contact frame.
-    var refinementWindow = 0.15
+    var refinementWindow = 0.06
     /// Low height threshold as a fraction of the jump range.
     var lowThresholdFraction = 0.08
     /// High height threshold as a fraction of the jump range.
@@ -214,7 +214,8 @@ struct TakeoffLandingDetector {
         let velocityThreshold = max(velocityThresholdFraction * peakVelocity, 0.02)
 
         let runs = airborneRuns(
-            samples: samples, heights: smoothed, above: highThreshold
+            samples: samples, heights: smoothed,
+            above: highThreshold, expandingTo: lowThreshold
         )
         return runs.map { run in
             FootRun(
@@ -304,10 +305,17 @@ struct TakeoffLandingDetector {
     }
 
     /// Index ranges (lower..<upper) of sustained airborne phases.
+    ///
+    /// A run must peak above the high threshold (a real swing, not noise)
+    /// but its extent is expanded to the low-threshold crossings. Defining
+    /// the extent by the high threshold shrinks each foot's interval from
+    /// both ends, and in step-hop the flight phase is the small overlap of
+    /// two long swing intervals, so the shrinkage destroys the overlap.
     private func airborneRuns(
         samples: [PoseFrameSample],
         heights: [Double],
-        above threshold: Double
+        above threshold: Double,
+        expandingTo lowThreshold: Double
     ) -> [Range<Int>] {
         var raw: [Range<Int>] = []
         var start: Int?
@@ -323,8 +331,20 @@ struct TakeoffLandingDetector {
             raw.append(runStart..<heights.count)
         }
 
+        let expanded = raw.map { run -> Range<Int> in
+            var lower = run.lowerBound
+            while lower > 0, heights[lower - 1] > lowThreshold {
+                lower -= 1
+            }
+            var upper = run.upperBound
+            while upper < heights.count, heights[upper] > lowThreshold {
+                upper += 1
+            }
+            return lower..<upper
+        }
+
         var merged: [Range<Int>] = []
-        for run in raw {
+        for run in expanded {
             if let last = merged.last,
                samples[run.lowerBound].moment.timestampSeconds
                    - samples[last.upperBound - 1].moment.timestampSeconds
@@ -378,21 +398,35 @@ struct TakeoffLandingDetector {
         return result
     }
 
-    /// Forward-difference velocity in normalised units per second.
-    /// Raw heights are used: smoothing would shift the velocity onset
-    /// earlier than the real contact change.
+    /// Central-difference velocity in normalised units per second over a
+    /// short time window. Raw forward differences amplify Vision jitter
+    /// (noise scales with 1/dt); the centred window suppresses it without
+    /// shifting the onset, unlike one-sided smoothing.
     private func forwardVelocities(
         samples: [PoseFrameSample], heights: [Double?]
     ) -> [Double] {
+        let halfWindow = 0.025
         var result = [Double](repeating: 0, count: samples.count)
-        for index in 0..<max(0, samples.count - 1) {
-            guard let current = heights[index], let next = heights[index + 1] else {
+        for index in samples.indices {
+            var upper = index
+            while upper + 1 < samples.count,
+                  samples[upper + 1].moment.timestampSeconds
+                      - samples[index].moment.timestampSeconds <= halfWindow {
+                upper += 1
+            }
+            var lower = index
+            while lower - 1 >= 0,
+                  samples[index].moment.timestampSeconds
+                      - samples[lower - 1].moment.timestampSeconds <= halfWindow {
+                lower -= 1
+            }
+            guard let high = heights[upper], let low = heights[lower] else {
                 continue
             }
-            let dt = samples[index + 1].moment.timestampSeconds
-                - samples[index].moment.timestampSeconds
+            let dt = samples[upper].moment.timestampSeconds
+                - samples[lower].moment.timestampSeconds
             if dt > 0 {
-                result[index] = (next - current) / dt
+                result[index] = (high - low) / dt
             }
         }
         return result
