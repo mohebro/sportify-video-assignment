@@ -119,7 +119,40 @@ struct RacketContactDetector {
         guard let strongest,
               strongest.change > impactFraction * peakSpeed
         else { return nil }
-        let contactIndex = max(bounce + 1, strongest.index - 1)
+        // Refine to the last frame still on the incoming path.
+        // Extrapolating the previous two points, the first frame
+        // displaced by the racket has a residual clearly above the
+        // typical step; the contact frame is the one before it.
+        // The onset is used, not the largest residual: after the
+        // hit the ball keeps diverging from the incoming path, so
+        // the residual keeps growing and its peak sits late.
+        var contactIndex = max(bounce + 1, strongest.index - 1)
+        let stepSizes = (1..<sorted.count).map { index in
+            hypot(
+                sorted[index].x - sorted[index - 1].x,
+                sorted[index].y - sorted[index - 1].y
+            )
+        }.sorted()
+        let medianStep = stepSizes[stepSizes.count / 2]
+        let centre = sorted[strongest.index].moment.timestampSeconds
+        for index in max(bounce + 2, strongest.index - 12)..<sorted.count {
+            if sorted[index].moment.timestampSeconds - centre > 0.05 {
+                break
+            }
+            if centre - sorted[index].moment.timestampSeconds > 0.05 {
+                continue
+            }
+            let predictedX = 2 * sorted[index - 1].x - sorted[index - 2].x
+            let predictedY = 2 * sorted[index - 1].y - sorted[index - 2].y
+            let residual = hypot(
+                sorted[index].x - predictedX,
+                sorted[index].y - predictedY
+            )
+            if residual > 1.5 * medianStep {
+                contactIndex = max(bounce + 1, index - 1)
+                break
+            }
+        }
         return RacketContactResult(
             bounce: sorted[bounce].moment,
             contact: sorted[contactIndex].moment,
