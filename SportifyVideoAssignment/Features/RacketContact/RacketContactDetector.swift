@@ -40,19 +40,26 @@ struct RacketContactDetector {
         let speeds = velocities.map { ($0.x * $0.x + $0.y * $0.y).squareRoot() }
         guard let peakSpeed = speeds.max(), peakSpeed > 0 else { return nil }
 
-        // Bounce: falling to rising near the trajectory's lowest band.
-        let lowest = sorted.map(\.y).min() ?? 0
-        let highest = sorted.map(\.y).max() ?? 0
-        let groundBand = lowest + 0.25 * (highest - lowest)
+        // Bounce: falling to rising at a local height minimum. A global
+        // ground band fails when the ball later falls out of frame, so
+        // the minimum is judged in a ±0.1 s neighbourhood instead.
         var bounceIndex: Int?
         for index in 1..<sorted.count {
-            if velocities[index - 1].y < 0, velocities[index].y >= 0,
-               sorted[index].y <= groundBand {
+            guard velocities[index - 1].y < 0, velocities[index].y >= 0
+            else { continue }
+            let centre = sorted[index].moment.timestampSeconds
+            let neighbourhood = sorted.filter {
+                abs($0.moment.timestampSeconds - centre) <= 0.1
+            }
+            if sorted[index].y <= (neighbourhood.map(\.y).min() ?? 0) + 0.01 {
                 bounceIndex = index
                 break
             }
         }
         guard let bounce = bounceIndex else { return nil }
+        let highest = sorted.map(\.y).max() ?? sorted[bounce].y
+        let groundBand = sorted[bounce].y
+            + 0.1 * max(0, highest - sorted[bounce].y)
 
         // Contact: first abrupt velocity change after the bounce,
         // away from the ground band so a second bounce is not chosen.
