@@ -109,6 +109,15 @@ struct VideoImportView: View {
                             "Bounce frame \(contact.bounce.frameIndex) · "
                                 + contact.bounce.formattedTimestamp
                         )
+                        if let image = viewModel.racketBounceImage {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                                .accessibilityLabel(
+                                    "Bounce frame "
+                                        + "\(contact.bounce.frameIndex)"
+                                )
+                        }
                         Text(
                             "Contact frame \(contact.contact.frameIndex) · "
                                 + contact.contact.formattedTimestamp

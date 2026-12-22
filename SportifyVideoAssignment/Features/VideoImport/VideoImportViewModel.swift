@@ -25,6 +25,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var racketContact: RacketContactResult?
     @Published private(set) var ballPointCount = 0
     @Published private(set) var racketContactImage: UIImage?
+    @Published private(set) var racketBounceImage: UIImage?
 
 #if DEBUG
     // Detector tuning, exposed in debug builds only so threshold
@@ -158,6 +159,7 @@ final class VideoImportViewModel: ObservableObject {
         analysisSummary = nil
         racketContact = nil
         racketContactImage = nil
+        racketBounceImage = nil
         ballPointCount = 0
         lastSamples = []
         thumbnails = [:]
@@ -253,6 +255,9 @@ final class VideoImportViewModel: ObservableObject {
             racketContact = RacketContactDetector().detect(points: ballPoints)
             racketContactImage = racketContact.flatMap {
                 thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
+            }
+            racketBounceImage = racketContact.flatMap {
+                thumbnails[$0.bounce.frameIndex].flatMap(UIImage.init(data:))
             }
         } else {
             rerunDetection()
