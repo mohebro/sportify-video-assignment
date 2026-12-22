@@ -106,33 +106,14 @@ struct VideoImportView: View {
                 Section("Racket contact") {
                     if let contact = viewModel.racketContact {
                         Text(
-                            "Bounce frame \(contact.bounce.frameIndex) · "
-                                + contact.bounce.formattedTimestamp
-                        )
-                        if let image = viewModel.racketBounceImage {
-                            BallMarkedImage(
-                                image: image,
-                                point: viewModel.ballPoint(
-                                    atFrame: contact.bounce.frameIndex
-                                )
-                            )
-                            .accessibilityLabel(
-                                "Bounce frame "
-                                    + "\(contact.bounce.frameIndex)"
-                            )
-                        }
-                        Text(
                             "Contact frame \(contact.contact.frameIndex) · "
                                 + contact.contact.formattedTimestamp
                         )
                         .font(.headline)
                         if let image = viewModel.racketContactImage {
-                            BallMarkedImage(
-                                image: image,
-                                point: viewModel.ballPoint(
-                                    atFrame: contact.contact.frameIndex
-                                )
-                            )
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
                             .accessibilityLabel(
                                 "Racket contact frame "
                                     + "\(contact.contact.frameIndex)"
@@ -260,47 +241,3 @@ private extension VideoImportView {
 }
 
 
-/// Frame image with the detected ball position marked. Vision
-/// coordinates are normalised with a bottom-left origin, so the
-/// marker's y is flipped for SwiftUI's top-left origin.
-struct BallMarkedImage: View {
-    let image: UIImage
-    let point: BallPoint?
-
-    var body: some View {
-        GeometryReader { geometry in
-            // The image is letterboxed inside the container; the
-            // marker must be placed in the displayed image rect,
-            // not the container, or it drifts off the ball.
-            let imageAspect = image.size.width / max(1, image.size.height)
-            let containerAspect = geometry.size.width
-                / max(1, geometry.size.height)
-            let displayedWidth = containerAspect > imageAspect
-                ? geometry.size.height * imageAspect
-                : geometry.size.width
-            let displayedHeight = containerAspect > imageAspect
-                ? geometry.size.height
-                : geometry.size.width / imageAspect
-            let originX = (geometry.size.width - displayedWidth) / 2
-            let originY = (geometry.size.height - displayedHeight) / 2
-            ZStack {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                if let point {
-                    Circle()
-                        .stroke(Color.red, lineWidth: 3)
-                        .frame(width: 36, height: 36)
-                        .position(
-                            x: originX + point.x * displayedWidth,
-                            y: originY + (1 - point.y) * displayedHeight
-                        )
-                }
-            }
-        }
-        .aspectRatio(
-            image.size.width / max(1, image.size.height),
-            contentMode: .fit
-        )
-    }
-}

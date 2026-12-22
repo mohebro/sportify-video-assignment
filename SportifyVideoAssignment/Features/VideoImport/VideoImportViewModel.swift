@@ -36,7 +36,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published var minimumAirborneDuration = 0.06
     @Published var minimumContactDuration = 0.04
     @Published var highThresholdFraction = 0.35
-    @Published var velocityThresholdFraction = 0.25
+    @Published var velocityThresholdFraction = 0.5
 #endif
 
     private var lastSamples: [PoseFrameSample] = []
@@ -92,7 +92,7 @@ final class VideoImportViewModel: ObservableObject {
         minimumAirborneDuration = 0.06
         minimumContactDuration = 0.04
         highThresholdFraction = 0.35
-        velocityThresholdFraction = 0.25
+        velocityThresholdFraction = 0.5
     }
 #endif
 
