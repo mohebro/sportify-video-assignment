@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct VideoImportView: View {
@@ -22,6 +23,43 @@ struct VideoImportView: View {
                     LabeledContent("File", value: fileName)
                 }
             }
+
+#if DEBUG
+            if viewModel.analysisSummary != nil {
+                Section("Detector tuning") {
+                    tuningSlider(
+                        "Min airborne (s)",
+                        value: $viewModel.minimumAirborneDuration,
+                        range: 0.02...0.15
+                    )
+                    tuningSlider(
+                        "Min contact (s)",
+                        value: $viewModel.minimumContactDuration,
+                        range: 0.01...0.12
+                    )
+                    tuningSlider(
+                        "Height threshold",
+                        value: $viewModel.highThresholdFraction,
+                        range: 0.10...0.60
+                    )
+                    tuningSlider(
+                        "Velocity threshold",
+                        value: $viewModel.velocityThresholdFraction,
+                        range: 0.05...0.50
+                    )
+                    Button("Apply") {
+                        viewModel.rerunDetection()
+                    }
+                    Button("Reset tuning") {
+                        viewModel.resetTuning()
+                    }
+                    Button("Copy pose samples (CSV)") {
+                        UIPasteboard.general.string = viewModel.poseSamplesCSV()
+                    }
+                }
+            }
+
+#endif
 
             if let metadata = viewModel.metadata {
                 Section("Metadata") {
@@ -52,6 +90,50 @@ struct VideoImportView: View {
                             .resizable()
                             .scaledToFit()
                             .accessibilityLabel("First frame of the video")
+                    }
+                }
+            }
+
+            if let summary = viewModel.analysisSummary {
+                Section("Takeoff / Landing") {
+                    Text(summary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if viewModel.contactEvents.isEmpty {
+                        Text("No takeoff or landing detected.")
+                    }
+                    ForEach(viewModel.contactEvents) { event in
+                        VStack(alignment: .leading, spacing: 8) {
+                            LabeledContent(
+                                event.title,
+                                value: "Frame \(event.moment.frameIndex) · "
+                                    + FrameTiming.formattedTimestamp(
+                                        seconds: event.moment.timestampSeconds
+                                    )
+                            )
+                            if let image = event.image {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .accessibilityLabel(
+                                        "\(event.title) frame \(event.moment.frameIndex)"
+                                    )
+                                // Save or share the labelled event frame.
+                                ShareLink(
+                                    item: Image(uiImage: image),
+                                    preview: SharePreview(
+                                        "\(event.title) frame "
+                                            + "\(event.moment.frameIndex)",
+                                        image: Image(uiImage: image)
+                                    )
+                                ) {
+                                    Label(
+                                        "Save / share frame",
+                                        systemImage: "square.and.arrow.up"
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -88,6 +170,19 @@ struct VideoImportView: View {
             case .failure(let error):
                 viewModel.errorMessage = error.localizedDescription
             }
+        }
+    }
+}
+
+private extension VideoImportView {
+    func tuningSlider(
+        _ title: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>
+    ) -> some View {
+        VStack(alignment: .leading) {
+            LabeledContent(title, value: String(format: "%.3f", value.wrappedValue))
+            Slider(value: value, in: range)
         }
     }
 }

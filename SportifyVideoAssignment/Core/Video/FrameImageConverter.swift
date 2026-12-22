@@ -20,6 +20,49 @@ enum FrameImageConverter {
         return context.createCGImage(image, from: image.extent)
     }
 
+    /// Downscaled frame for result lists and tuning previews.
+    static func thumbnail(
+        from pixelBuffer: CVPixelBuffer,
+        preferredTransform: CGAffineTransform = .identity,
+        maxWidth: CGFloat = 480
+    ) -> CGImage? {
+        let image = CIImage(cvPixelBuffer: pixelBuffer)
+            .transformed(by: preferredTransform)
+        let width = image.extent.width
+        guard width > 0 else { return nil }
+        let scale = min(1, maxWidth / width)
+        let scaled = image.transformed(
+            by: CGAffineTransform(scaleX: scale, y: scale)
+        )
+        return context.createCGImage(scaled, from: scaled.extent)
+    }
+
+    /// JPEG thumbnail data: tens of kilobytes per frame instead of the
+    /// megabytes a decoded bitmap costs, so previews can be retained
+    /// under a strict byte cap.
+    static func thumbnailJPEG(
+        from pixelBuffer: CVPixelBuffer,
+        preferredTransform: CGAffineTransform = .identity,
+        maxWidth: CGFloat = 480
+    ) -> Data? {
+        guard let cgImage = thumbnail(
+            from: pixelBuffer,
+            preferredTransform: preferredTransform,
+            maxWidth: maxWidth
+        ) else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data, "public.jpeg" as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(
+            destination,
+            cgImage,
+            [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary
+        )
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
+
     static func jpegData(
         from pixelBuffer: CVPixelBuffer,
         preferredTransform: CGAffineTransform = .identity,

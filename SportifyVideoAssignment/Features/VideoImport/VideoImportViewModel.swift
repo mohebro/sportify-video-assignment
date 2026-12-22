@@ -11,6 +11,76 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var progress: Double = 0
     @Published private(set) var isProcessing = false
     @Published var errorMessage: String?
+    @Published private(set) var contactEvents: [DetectedContactEvent] = []
+    @Published private(set) var analysisSummary: String?
+
+#if DEBUG
+    // Detector tuning, exposed in debug builds only so threshold
+    // sensitivity can be explored on a real video without re-importing
+    // it. The shipped defaults are the detector's fixed defaults and
+    // are never adjusted per video.
+    @Published var minimumAirborneDuration = 0.06
+    @Published var minimumContactDuration = 0.04
+    @Published var highThresholdFraction = 0.35
+    @Published var velocityThresholdFraction = 0.25
+#endif
+
+    private var lastSamples: [PoseFrameSample] = []
+    private var thumbnails: [Int: Data] = [:]
+
+    private var detector: TakeoffLandingDetector {
+        var detector = TakeoffLandingDetector()
+#if DEBUG
+        detector.minimumAirborneDuration = minimumAirborneDuration
+        detector.minimumContactDuration = minimumContactDuration
+        detector.highThresholdFraction = highThresholdFraction
+        detector.velocityThresholdFraction = velocityThresholdFraction
+#endif
+        return detector
+    }
+
+    /// Re-runs detection on the retained pose samples.
+    func rerunDetection() {
+        guard !lastSamples.isEmpty, let frameCount else { return }
+        contactEvents = detector.detect(samples: lastSamples).map { event in
+            DetectedContactEvent(
+                kind: event.kind,
+                moment: event.moment,
+                image: thumbnails[event.moment.frameIndex].flatMap(UIImage.init(data:))
+            )
+        }
+        analysisSummary = summary(samples: lastSamples, frames: frameCount)
+    }
+
+#if DEBUG
+    /// CSV of pose samples for offline analysis. Numbers only, no video:
+    /// frame, timestamp, left/right ankle and hip normalised heights.
+    func poseSamplesCSV() -> String {
+        var lines = ["frame,time,leftAnkleY,rightAnkleY,hipY,leftAnkleX,rightAnkleX,leftConf,rightConf"]
+        for sample in lastSamples {
+            func field(_ value: Double?) -> String {
+                value.map { String(format: "%.4f", $0) } ?? ""
+            }
+            lines.append(
+                "\(sample.moment.frameIndex),"
+                    + String(format: "%.3f", sample.moment.timestampSeconds)
+                    + ",\(field(sample.leftAnkleY)),\(field(sample.rightAnkleY))"
+                    + ",\(field(sample.hipY)),\(field(sample.leftAnkleX))"
+                    + ",\(field(sample.rightAnkleX))"
+                    + ",\(field(sample.leftAnkleConfidence))"
+                    + ",\(field(sample.rightAnkleConfidence))"
+            )
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    func resetTuning() {
+        minimumAirborneDuration = 0.06
+        minimumContactDuration = 0.04
+        highThresholdFraction = 0.35
+        velocityThresholdFraction = 0.25
+    }
+#endif
 
     private let extractor = VideoFrameExtractor()
     private var processingTask: Task<Void, Never>?
@@ -72,6 +142,10 @@ final class VideoImportViewModel: ObservableObject {
         firstFrameImage = nil
         progress = 0
         errorMessage = nil
+        contactEvents = []
+        analysisSummary = nil
+        lastSamples = []
+        thumbnails = [:]
         isProcessing = true
         return generation
     }
@@ -104,6 +178,10 @@ final class VideoImportViewModel: ObservableObject {
         self.metadata = metadata
 
         let firstFrame = FirstFrameBox()
+        let footSamples = FootSampleBox()
+        let tracker = BodyPoseFootTracker(
+            preferredTransform: metadata.preferredTransform
+        )
         let count = try await extractor.processFrames(
             in: url,
             progress: { [weak self] value in
@@ -121,16 +199,72 @@ final class VideoImportViewModel: ObservableObject {
                    ) {
                     firstFrame.image = UIImage(cgImage: cgImage)
                 }
+                // Retain JPEG previews under a hard byte cap so tuning can
+                // re-detect instantly without holding decoded bitmaps.
+                if footSamples.thumbnailBytes < 24_000_000,
+                   let thumbnail = FrameImageConverter.thumbnailJPEG(
+                       from: frame.pixelBuffer,
+                       preferredTransform: metadata.preferredTransform
+                   ) {
+                    footSamples.thumbnails[frame.moment.frameIndex] = thumbnail
+                    footSamples.thumbnailBytes += thumbnail.count
+                }
+                if let sample = tracker.sample(
+                    from: frame.pixelBuffer, moment: frame.moment
+                ) {
+                    footSamples.samples.append(sample)
+                }
             }
         )
         guard current == generation else { return }
         frameCount = count
         firstFrameImage = firstFrame.image
+        lastSamples = footSamples.samples
+        thumbnails = footSamples.thumbnails
+        rerunDetection()
     }
+
+    private func summary(samples: [PoseFrameSample], frames: Int) -> String {
+#if DEBUG
+        // Developer diagnostics for tuning and offline analysis.
+        let heights = samples.flatMap { [$0.leftAnkleY, $0.rightAnkleY].compactMap { $0 } }
+        guard let lowest = heights.min(), let highest = heights.max() else {
+            return "Pose samples: 0/\(frames) frames"
+        }
+        let runs = detector.runCounts(samples: samples)
+        return String(
+            format: "Pose samples: %d/%d frames · ankle height %.3f–%.3f · "
+                + "airborne runs L %d / R %d · events %d",
+            samples.count, frames, lowest, highest,
+            runs.left, runs.right, contactEvents.count
+        )
+#else
+        let takeoffs = contactEvents.filter { $0.kind == .takeoff }.count
+        let landings = contactEvents.filter { $0.kind == .landing }.count
+        return "\(takeoffs) takeoffs · \(landings) landings"
+#endif
+    }
+
 }
 
 /// Mutable box so the streaming handler can hand the first frame back
 /// without capturing a `var` across concurrency domains.
 private final class FirstFrameBox {
     var image: UIImage?
+}
+
+/// A detected takeoff/landing with its frame image for display and export.
+struct DetectedContactEvent: Identifiable {
+    let kind: FootContactEventKind
+    let moment: FrameMoment
+    let image: UIImage?
+
+    var id: String { "\(kind.rawValue)-\(moment.frameIndex)" }
+    var title: String { kind == .takeoff ? "Takeoff" : "Landing" }
+}
+
+private final class FootSampleBox {
+    var samples: [PoseFrameSample] = []
+    var thumbnails: [Int: Data] = [:]
+    var thumbnailBytes = 0
 }

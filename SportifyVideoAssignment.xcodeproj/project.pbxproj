@@ -22,6 +22,9 @@
 		A10000000000000000000010 /* ImportedMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000F /* ImportedMovie.swift */; };
 		A10000000000000000000012 /* VideoImportViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* VideoImportViewModel.swift */; };
 		A10000000000000000000014 /* VideoImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* VideoImportView.swift */; };
+		A10000000000000000000017 /* TakeoffLandingDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* TakeoffLandingDetector.swift */; };
+		A10000000000000000000019 /* TakeoffLandingDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* TakeoffLandingDetectorTests.swift */; };
+		A1000000000000000000001B /* BodyPoseFootTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001A /* BodyPoseFootTracker.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -60,6 +63,9 @@
 		A1000000000000000000000F /* ImportedMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportedMovie.swift; sourceTree = "<group>"; };
 		A10000000000000000000011 /* VideoImportViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoImportViewModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000013 /* VideoImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoImportView.swift; sourceTree = "<group>"; };
+		A10000000000000000000016 /* TakeoffLandingDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeoffLandingDetector.swift; sourceTree = "<group>"; };
+		A10000000000000000000018 /* TakeoffLandingDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeoffLandingDetectorTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000001A /* BodyPoseFootTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyPoseFootTracker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +139,7 @@
 			children = (
 				822A796830D94A1200C403B7 /* SportifyVideoAssignmentTests.swift */,
 				A1000000000000000000000B /* FrameTimingTests.swift */,
+				A10000000000000000000018 /* TakeoffLandingDetectorTests.swift */,
 			);
 			path = SportifyVideoAssignmentTests;
 			sourceTree = "<group>";
@@ -169,6 +176,7 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000000E /* VideoImport */,
+				A10000000000000000000015 /* TakeoffLanding */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -181,6 +189,15 @@
 				A10000000000000000000013 /* VideoImportView.swift */,
 			);
 			path = VideoImport;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000015 /* TakeoffLanding */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000016 /* TakeoffLandingDetector.swift */,
+				A1000000000000000000001A /* BodyPoseFootTracker.swift */,
+			);
+			path = TakeoffLanding;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -322,6 +339,8 @@
 				A10000000000000000000010 /* ImportedMovie.swift in Sources */,
 				A10000000000000000000012 /* VideoImportViewModel.swift in Sources */,
 				A10000000000000000000014 /* VideoImportView.swift in Sources */,
+				A10000000000000000000017 /* TakeoffLandingDetector.swift in Sources */,
+				A1000000000000000000001B /* BodyPoseFootTracker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -331,6 +350,7 @@
 			files = (
 				822A796930D94A1200C403B7 /* SportifyVideoAssignmentTests.swift in Sources */,
 				A1000000000000000000000C /* FrameTimingTests.swift in Sources */,
+				A10000000000000000000019 /* TakeoffLandingDetectorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
