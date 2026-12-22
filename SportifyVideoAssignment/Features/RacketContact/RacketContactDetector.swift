@@ -50,12 +50,16 @@ struct RacketContactDetector {
             guard velocities[index - 1].y < 0, velocities[index].y >= 0
             else { continue }
             let centre = sorted[index].moment.timestampSeconds
-            let neighbourhood = sorted.filter {
-                abs($0.moment.timestampSeconds - centre) <= 0.1
+            let neighbourhood = sorted.indices.filter {
+                abs(sorted[$0].moment.timestampSeconds - centre) <= 0.1
             }
-            if sorted[index].y <= (neighbourhood.map(\.y).min() ?? 0)
-                    + 0.05 * heightRange {
-                bounceIndex = index
+            guard let lowest = neighbourhood.min(by: {
+                sorted[$0].y < sorted[$1].y
+            }) else { continue }
+            if sorted[index].y <= sorted[lowest].y + 0.05 * heightRange {
+                // Report the lowest point itself, not the earlier
+                // velocity sign change that smoothing can shift.
+                bounceIndex = lowest
                 break
             }
         }
