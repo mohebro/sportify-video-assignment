@@ -146,6 +146,20 @@ final class RacketContactDetectorTests: XCTestCase {
         }
     }
 
+    func testCorruptEarlyPointsDoNotMoveBounceOrContact() {
+        // First points track the wrong object, then the real ball
+        // bounces and is hit. Early garbage must not move the result.
+        var points = signal(fps: 30, bounceFrame: 15, contactFrame: 35, frames: 60)
+        for index in 0..<5 {
+            points[index] = BallPoint(
+                moment: points[index].moment, x: 0.9, y: 0.9
+            )
+        }
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
+    }
+
     func testBounceWithoutContactProducesNoResult() {
         // Contact frame beyond the recording: only the bounce parabola.
         let points = signal(fps: 30, bounceFrame: 15, contactFrame: 500, frames: 45)

@@ -268,11 +268,10 @@ final class VideoImportViewModel: ObservableObject {
     }
 
     /// Ball position at a frame, for marking it on the frame image.
+    /// Exact frame only: silently borrowing a neighbouring frame's
+    /// point would mark a position the ball was not in.
     func ballPoint(atFrame frame: Int) -> BallPoint? {
-        ballPoints.min {
-            abs($0.moment.frameIndex - frame)
-                < abs($1.moment.frameIndex - frame)
-        }
+        ballPoints.first { $0.moment.frameIndex == frame }
     }
 
     private func summary(samples: [PoseFrameSample], frames: Int) -> String {
