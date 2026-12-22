@@ -22,11 +22,11 @@ Requirements:
   Xcode (15.2) and with newer versions; CI builds and tests on two
   newer Xcodes (macos-15 and macos-26 runners).
 - iOS 16.0 or newer (deployment target).
-- **A physical iPhone for Task 1 analysis.** Vision's body-pose model
-  is not available in the iOS Simulator, so in the simulator the app
-  builds, imports video and shows metadata, but pose detection returns
-  no samples. Unit tests run in the simulator because the detector is
-  tested with synthetic signals.
+- **A physical iPhone for analysis.** Vision's body-pose and
+  trajectory models are not available in the iOS Simulator, so in
+  the simulator the app builds, imports video and shows metadata,
+  but detection returns no samples. Unit tests run in the simulator
+  because both detectors are tested with synthetic signals.
 
 Steps:
 
@@ -34,8 +34,9 @@ Steps:
 2. Open `SportifyVideoAssignment.xcodeproj` in Xcode.
 3. Select the `SportifyVideoAssignment` scheme and run on a physical
    iPhone.
-4. Import a video from Photos or Files. The takeoff/landing analysis
-   runs automatically and lists every detected event with its frame.
+4. Choose the task (Takeoff / Landing or Racket Contact), then
+   import a video from Photos or Files. Only the selected analysis
+   runs, and its detected moments are listed with their frames.
 
 > The assignment videos are confidential and are **not** included in
 > this repository. The app imports videos at runtime, so it can be
@@ -117,17 +118,60 @@ release builds.
 
 ### Task 2 — Racket–ball contact
 
-Not part of the Task 1 change; this section is completed with the
-Task 2 implementation.
+Between the bounce and the racket, the ball is in free flight: it
+follows a parabola, with near-constant horizontal velocity and
+vertical velocity changing smoothly under gravity. Both impacts —
+ground and racket — break that parabola. The detector looks for
+exactly those two breaks, in order.
+
+Ball points come from Vision's `VNDetectTrajectoriesRequest`, which
+is built to find small objects moving on parabolic paths. A wide,
+relative size band (normalised radius 0.002–0.05) excludes the
+player and racket without being tuned to one video's ball size.
+Vision re-reports the same trajectory on later frames with a
+growing time range, so only the latest observation per trajectory
+is kept and points are collected once at the end, deduplicated by
+frame; collecting every report would re-enter the same point with
+a shifted frame mapping and corrupt the signal.
+
+The detection logic (`RacketContactDetector`) is pure Swift with no
+Vision or AVFoundation dependency:
+
+1. **Velocity** is estimated by central difference over a 0.02 s
+   window (seconds, not frame counts, so behaviour is frame-rate
+   independent).
+2. **Bounce** is the lowest point of the trajectory in a ±0.1 s
+   neighbourhood — the moment the ball's centre reaches its
+   minimum height is the ground contact. A global ground band
+   would fail when the ball later falls lower or out of frame, and
+   a velocity sign change fires early at high frame rates because
+   of smoothing.
+3. **Contact** is the strongest velocity break after the bounce,
+   away from the ground band so a second bounce is not reported as
+   contact, and it must exceed 35% of the peak observed speed to
+   count as an impact rather than gravity. The strongest break is
+   used rather than the first threshold crossing, because sparse
+   trajectory points and high frame rates both make early crossings
+   fire before the racket actually touches the ball. Velocity just
+   before and just after the point is compared over a fixed 0.02 s
+   span, so the impact signature does not shrink per-frame at high
+   frame rates. The reported contact frame is the last frame on
+   the incoming parabola before the break.
+
+Confidence is the coverage of ball points over the observed frame
+span. Every constant is a duration in seconds or a fraction of the
+observed motion; nothing is tuned to the provided footage, which
+is used only for validation.
 
 ## Framework choices
 
 - **AVFoundation** — frame-accurate, streaming video reading
   on-device with real presentation timestamps.
-- **Vision** — on-device body pose with no custom model to train,
-  bundle or explain; the detector consumes normalised joints, so the
-  pose source could later be swapped (e.g. a Core ML model) without
-  touching the algorithm.
+- **Vision** — on-device body pose and parabolic-trajectory
+  detection with no custom model to train, bundle or explain; both
+  detectors consume normalised points, so either source could later
+  be swapped (e.g. a Core ML model) without touching the
+  algorithms.
 - **SwiftUI** — results UI, Photos/Files import and share sheet.
 - **XCTest + GitHub Actions** — synthetic-signal unit tests, built
   and run on two Xcode versions on every pull request.
@@ -145,6 +189,10 @@ Task 2 implementation.
 - The movement is regular skipping (step-hop) with a real flight
   phase; a flight shorter than one frame interval cannot be
   observed as both-feet-airborne.
+- For Task 2, the ball is visible as a small object on a parabolic
+  path and the scene is comparatively static, which is what
+  trajectory detection needs; the bounce happens in frame before
+  the racket contact.
 
 ## Known limitations
 
@@ -162,6 +210,17 @@ Task 2 implementation.
 - Validation on the provided video is by on-device inspection and
   numeric signal analysis; there is no frame-level ground truth, so
   no accuracy percentage is claimed.
+- Task 2 depends on Vision trajectory detection finding the ball;
+  heavy camera motion, a very small or motion-blurred ball, or
+  other small moving objects can reduce point coverage, which is
+  reflected in the reported confidence rather than hidden.
+- Trajectory points carry no per-point timestamps, so they are
+  spread over each observation's time range and mapped to the
+  nearest frame; this bounds contact precision to about the
+  assignment's ±2-frame tolerance rather than exactness. The red
+  ball marker on the bounce/contact frames is therefore
+  approximate — it shows the mapped trajectory point for that
+  exact frame, not a pixel-perfect ball centre.
 
 ## Validation
 
@@ -176,6 +235,16 @@ Task 2 implementation.
 - On-device runs on the provided skipping video with the shipped
   defaults, checking event count and contact frames against the
   video, plus offline analysis of the exported numeric pose samples.
+- Synthetic-parabola unit tests for the racket-contact detector:
+  contact after bounce at 30 fps, the same contact at 60/240 fps,
+  exact contact frame (±2) at 240 fps, noisy points, sparse and
+  irregular points, a second bounce that must not be reported as
+  contact, direction/scale invariance, corrupted early points, and
+  bounce without contact producing no result. Bounce frame is
+  asserted alongside contact. No athlete footage is used in tests.
+- On-device run on the provided racket video with the shipped
+  defaults, checking the reported bounce/contact frames and ball
+  point count against the video.
 
 ## Results
 

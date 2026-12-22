@@ -37,8 +37,14 @@ struct RacketContactDetector {
         let sorted = points.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
         guard sorted.count >= 8 else { return nil }
         let velocities = velocities(of: sorted)
-        let speeds = velocities.map { ($0.x * $0.x + $0.y * $0.y).squareRoot() }
-        guard let peakSpeed = speeds.max(), peakSpeed > 0 else { return nil }
+        let speeds = velocities
+            .map { ($0.x * $0.x + $0.y * $0.y).squareRoot() }
+            .sorted()
+        // 95th percentile, not the maximum: one corrupted point
+        // (wrong object early on) must not inflate the impact
+        // threshold and hide the real contact.
+        let peakSpeed = speeds[Int(0.95 * Double(speeds.count - 1))]
+        guard peakSpeed > 0 else { return nil }
 
         // Bounce: falling to rising at a local height minimum. A global
         // ground band fails when the ball later falls out of frame, so
