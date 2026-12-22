@@ -63,6 +63,82 @@ final class RacketContactDetectorTests: XCTestCase {
         }
     }
 
+    func testNoisyPointsStillFindContact() {
+        let points = signal(fps: 30, bounceFrame: 15, contactFrame: 35, frames: 60)
+            .enumerated().map { index, point in
+                BallPoint(
+                    moment: point.moment,
+                    x: point.x + 0.003 * sin(Double(index) * 12.9898),
+                    y: point.y + 0.003 * cos(Double(index) * 78.233)
+                )
+            }
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
+    }
+
+    func testSparseIrregularPointsStillFindContact() {
+        let all = signal(fps: 30, bounceFrame: 15, contactFrame: 35, frames: 60)
+        let points = all.enumerated().compactMap { index, point in
+            index % 3 == 0 || index == 34 || index == 36 ? point : nil
+        }
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
+    }
+
+    func testExactContactFrameAt240fps() {
+        let bounce = 120
+        let contact = 120 + 160
+        let points = signal(
+            fps: 240, bounceFrame: bounce, contactFrame: contact, frames: 480
+        )
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, contact, accuracy: 2)
+    }
+
+    func testSecondBounceIsNotReportedAsContact() {
+        // Bounce at 15, second bounce at 40, racket contact at 60.
+        let points: [BallPoint] = (0..<90).map { frame in
+            let t = Double(frame) / 30
+            let x = 0.1 + 0.25 * t
+            let y: Double
+            if frame <= 15 {
+                let dt = Double(15 - frame) / 30
+                y = 0.1 + 0.8 * dt * dt
+            } else if frame <= 40 {
+                let dt = Double(frame - 15) / 30
+                y = 0.1 + 1.0 * dt - 1.2 * dt * dt
+            } else if frame <= 60 {
+                let dt = Double(frame - 40) / 30
+                y = 0.1 + 0.8 * dt - 1.2 * dt * dt
+            } else {
+                let dt = Double(frame - 60) / 30
+                y = 0.42 - 0.6 * dt
+            }
+            return BallPoint(
+                moment: FrameMoment(frameIndex: frame, timestampSeconds: t),
+                x: frame <= 60 ? x : 0.6 - 0.5 * (t - 2),
+                y: y
+            )
+        }
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 60, accuracy: 2)
+    }
+
+    func testDirectionAndScaleInvariance() {
+        let base = signal(fps: 30, bounceFrame: 15, contactFrame: 35, frames: 60)
+        let mirrored = base.map {
+            BallPoint(moment: $0.moment, x: 1 - $0.x, y: $0.y)
+        }
+        let shallow = base.map {
+            BallPoint(moment: $0.moment, x: $0.x, y: 0.3 + 0.4 * ($0.y - 0.1))
+        }
+        for points in [mirrored, shallow] {
+            let result = detector.detect(points: points)
+            XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
+        }
+    }
+
     func testBounceWithoutContactProducesNoResult() {
         // Contact frame beyond the recording: only the bounce parabola.
         let points = signal(fps: 30, bounceFrame: 15, contactFrame: 500, frames: 45)
