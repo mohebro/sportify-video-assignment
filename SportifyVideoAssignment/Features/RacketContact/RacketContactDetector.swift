@@ -72,6 +72,11 @@ struct RacketContactDetector {
                 - sorted[0].moment.frameIndex + 1
         )
         let confidence = min(1, Double(sorted.count) / Double(span))
+        // The contact is the strongest velocity break after the
+        // bounce, not the first threshold crossing: sparse points
+        // and high frame rates both make early crossings fire
+        // before the racket actually touches the ball.
+        var strongest: (index: Int, change: Double)?
         for index in (bounce + 1)..<sorted.count {
             // Compare velocity just before and just after this point
             // over a fixed time span, so the impact signature does
@@ -94,17 +99,20 @@ struct RacketContactDetector {
                 velocities[after].x - velocities[before].x,
                 velocities[after].y - velocities[before].y
             )
-            if change > impactFraction * peakSpeed,
-               sorted[index].y > groundBand {
-                let contactIndex = max(bounce + 1, index - 1)
-                return RacketContactResult(
-                    bounce: sorted[bounce].moment,
-                    contact: sorted[contactIndex].moment,
-                    confidence: confidence
-                )
+            if sorted[index].y > groundBand,
+               change > (strongest?.change ?? 0) {
+                strongest = (index, change)
             }
         }
-        return nil
+        guard let strongest,
+              strongest.change > impactFraction * peakSpeed
+        else { return nil }
+        let contactIndex = max(bounce + 1, strongest.index - 1)
+        return RacketContactResult(
+            bounce: sorted[bounce].moment,
+            contact: sorted[contactIndex].moment,
+            confidence: confidence
+        )
     }
 
     private func velocities(
