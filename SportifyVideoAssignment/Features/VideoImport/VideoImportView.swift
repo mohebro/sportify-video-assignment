@@ -30,6 +30,14 @@ struct VideoImportView: View {
                 if let fileName = viewModel.fileName {
                     LabeledContent("File", value: fileName)
                 }
+                if viewModel.frameCount != nil {
+                    ShareLink(item: viewModel.resultsSummary) {
+                        Label(
+                            "Share Results (AirDrop)",
+                            systemImage: "square.and.arrow.up"
+                        )
+                    }
+                }
             }
 
 #if DEBUG

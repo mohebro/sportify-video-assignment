@@ -53,6 +53,38 @@ final class VideoImportViewModel: ObservableObject {
         return detector
     }
 
+    /// Plain-text results for sharing (AirDrop, mail, notes):
+    /// every detected moment with frame number and timestamp.
+    /// Frame numbers are 0-based; timestamps are relative to the
+    /// first frame.
+    var resultsSummary: String {
+        var lines = [
+            "Sportify Video — \(selectedTask.rawValue)",
+            "File: \(fileName ?? "-")",
+            "Frame numbers are 0-based; timestamps relative to first frame.",
+            ""
+        ]
+        switch selectedTask {
+        case .takeoffLanding:
+            for event in contactEvents {
+                lines.append(
+                    "\(event.title): frame \(event.moment.frameIndex), "
+                        + event.moment.formattedTimestamp
+                )
+            }
+        case .racketContact:
+            if let contact = racketContact {
+                lines.append(
+                    "Racket contact: frame \(contact.contact.frameIndex), "
+                        + contact.contact.formattedTimestamp
+                )
+            } else {
+                lines.append("No racket contact detected.")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// Re-runs detection on the retained pose samples.
     func rerunDetection() {
         guard !lastSamples.isEmpty, let frameCount else { return }
