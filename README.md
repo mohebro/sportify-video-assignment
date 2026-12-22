@@ -215,12 +215,10 @@ is used only for validation.
   other small moving objects can reduce point coverage, which is
   reflected in the reported confidence rather than hidden.
 - Trajectory points carry no per-point timestamps, so they are
-  spread over each observation's time range and mapped to the
-  nearest frame; this bounds contact precision to about the
-  assignment's ±2-frame tolerance rather than exactness. The red
-  ball marker on the bounce/contact frames is therefore
-  approximate — it shows the mapped trajectory point for that
-  exact frame, not a pixel-perfect ball centre.
+  anchored to the end of each observation's time range, laid back
+  at the video's frame interval and mapped to the nearest frame;
+  this bounds contact precision to about the assignment's
+  ±2-frame tolerance rather than exactness.
 
 ## Validation
 
