@@ -253,10 +253,11 @@ committed to this repository.
 
 ## Use of AI tools
 
-AI coding assistants were used during development, as encouraged by
-the assignment brief: for implementation, code review, synthetic test
-design and documentation drafting. All code was reviewed by the
-author, tested on a physical device, and is understood and
-explainable by the author. The algorithm's defaults were not tuned
+The Muse AI agent was used during development, as encouraged by
+the assignment brief. It had access to this repository and worked
+through commits and pull requests: implementation, code review,
+synthetic test design and documentation drafting. Decisions,
+on-device testing and merging were the author's, and all code was
+reviewed by the author and is understood and explainable by him. The algorithm's defaults were not tuned
 to the provided videos; design decisions and their physical
 justifications are documented in the code and above.
