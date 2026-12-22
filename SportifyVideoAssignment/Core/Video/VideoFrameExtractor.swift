@@ -9,6 +9,9 @@ import Foundation
 struct ExtractedFrame {
     let moment: FrameMoment
     let pixelBuffer: CVPixelBuffer
+    /// Carries the presentation timestamp for stateful Vision requests
+    /// (trajectory detection); valid only during the handler call.
+    let sampleBuffer: CMSampleBuffer
 }
 
 enum VideoFrameExtractorError: LocalizedError {
@@ -109,7 +112,8 @@ struct VideoFrameExtractor {
                     frameIndex: frameIndex,
                     timestampSeconds: timestampSeconds
                 ),
-                pixelBuffer: pixelBuffer
+                pixelBuffer: pixelBuffer,
+                sampleBuffer: sampleBuffer
             )
 
             var handlerError: Error?

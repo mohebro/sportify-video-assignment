@@ -13,6 +13,8 @@ final class VideoImportViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published private(set) var contactEvents: [DetectedContactEvent] = []
     @Published private(set) var analysisSummary: String?
+    @Published private(set) var racketContact: RacketContactResult?
+    @Published private(set) var ballPointCount = 0
 
 #if DEBUG
     // Detector tuning, exposed in debug builds only so threshold
@@ -182,6 +184,9 @@ final class VideoImportViewModel: ObservableObject {
         let tracker = BodyPoseFootTracker(
             preferredTransform: metadata.preferredTransform
         )
+        let ballTracker = BallTrajectoryTracker(
+            preferredTransform: metadata.preferredTransform
+        )
         let count = try await extractor.processFrames(
             in: url,
             progress: { [weak self] value in
@@ -214,6 +219,9 @@ final class VideoImportViewModel: ObservableObject {
                 ) {
                     footSamples.samples.append(sample)
                 }
+                ballTracker.process(
+                    sampleBuffer: frame.sampleBuffer, moment: frame.moment
+                )
             }
         )
         guard current == generation else { return }
@@ -221,6 +229,10 @@ final class VideoImportViewModel: ObservableObject {
         firstFrameImage = firstFrame.image
         lastSamples = footSamples.samples
         thumbnails = footSamples.thumbnails
+        ballPointCount = ballTracker.points.count
+        racketContact = RacketContactDetector().detect(
+            points: ballTracker.points
+        )
         rerunDetection()
     }
 

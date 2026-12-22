@@ -94,6 +94,27 @@ struct VideoImportView: View {
                 }
             }
 
+            if viewModel.analysisSummary != nil {
+                Section("Racket contact") {
+                    if let contact = viewModel.racketContact {
+                        Text(
+                            "Bounce frame \(contact.bounce.frameIndex) · "
+                                + contact.bounce.formattedTimestamp
+                        )
+                        Text(
+                            "Contact frame \(contact.contact.frameIndex) · "
+                                + contact.contact.formattedTimestamp
+                        )
+                        .font(.headline)
+                    } else {
+                        Text(
+                            "No racket contact detected "
+                                + "(\(viewModel.ballPointCount) ball points)"
+                        )
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
             if let summary = viewModel.analysisSummary {
                 Section("Takeoff / Landing") {
                     Text(summary)
