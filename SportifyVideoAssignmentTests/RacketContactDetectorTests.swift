@@ -99,7 +99,8 @@ final class RacketContactDetectorTests: XCTestCase {
     }
 
     func testSecondBounceIsNotReportedAsContact() {
-        // Bounce at 15, second bounce at 40, racket contact at 60.
+        // Bounce at 15, second bounce at 40, racket contact at 55
+        // mid-rise, with continuous position through the contact.
         let points: [BallPoint] = (0..<90).map { frame in
             let t = Double(frame) / 30
             let x = 0.1 + 0.25 * t
@@ -110,22 +111,24 @@ final class RacketContactDetectorTests: XCTestCase {
             } else if frame <= 40 {
                 let dt = Double(frame - 15) / 30
                 y = 0.1 + 1.0 * dt - 1.2 * dt * dt
-            } else if frame <= 60 {
+            } else if frame <= 55 {
                 let dt = Double(frame - 40) / 30
                 y = 0.1 + 0.8 * dt - 1.2 * dt * dt
             } else {
-                let dt = Double(frame - 60) / 30
-                y = 0.42 - 0.6 * dt
+                // Continuous with the rise at frame 55 (y = 0.2),
+                // then the racket sends the ball back down.
+                let dt = Double(frame - 55) / 30
+                y = 0.2 - 0.5 * dt
             }
             return BallPoint(
                 moment: FrameMoment(frameIndex: frame, timestampSeconds: t),
-                x: frame <= 60 ? x : 0.6 - 0.5 * (t - 2),
+                x: frame <= 55 ? x : 0.1 + 0.25 * (55.0 / 30) - 0.5 * (t - 55.0 / 30),
                 y: y
             )
         }
         let result = detector.detect(points: points)
         XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
-        XCTAssertEqual(result?.contact.frameIndex ?? -99, 60, accuracy: 2)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 55, accuracy: 2)
     }
 
     func testDirectionAndScaleInvariance() {
@@ -138,6 +141,7 @@ final class RacketContactDetectorTests: XCTestCase {
         }
         for points in [mirrored, shallow] {
             let result = detector.detect(points: points)
+            XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
             XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
         }
     }
