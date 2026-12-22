@@ -83,6 +83,7 @@ final class RacketContactDetectorTests: XCTestCase {
             index % 3 == 0 || index == 34 || index == 36 ? point : nil
         }
         let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
         XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
     }
 
@@ -93,6 +94,7 @@ final class RacketContactDetectorTests: XCTestCase {
             fps: 240, bounceFrame: bounce, contactFrame: contact, frames: 480
         )
         let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, bounce, accuracy: 2)
         XCTAssertEqual(result?.contact.frameIndex ?? -99, contact, accuracy: 2)
     }
 
@@ -122,6 +124,7 @@ final class RacketContactDetectorTests: XCTestCase {
             )
         }
         let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
         XCTAssertEqual(result?.contact.frameIndex ?? -99, 60, accuracy: 2)
     }
 
