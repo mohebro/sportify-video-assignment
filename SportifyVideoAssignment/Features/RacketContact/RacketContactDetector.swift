@@ -133,7 +133,7 @@ struct RacketContactDetector {
     /// before it can move the bounce or invent a contact. Genuine
     /// bounce/contact points change direction but stay continuous,
     /// so their speeds remain in the same order of magnitude.
-    private static func removingOutliers(
+    static func removingOutliers(
         _ points: [BallPoint]
     ) -> [BallPoint] {
         guard points.count > 4 else { return points }

@@ -254,7 +254,7 @@ final class VideoImportViewModel: ObservableObject {
         if selectedTask == .racketContact {
             let ballPoints = ballTracker.collectPoints()
             ballPointCount = ballPoints.count
-            self.ballPoints = ballPoints
+            self.ballPoints = RacketContactDetector.removingOutliers(ballPoints)
             racketContact = RacketContactDetector().detect(points: ballPoints)
             racketContactImage = racketContact.flatMap {
                 thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
