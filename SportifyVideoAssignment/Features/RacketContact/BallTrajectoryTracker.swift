@@ -41,8 +41,13 @@ final class BallTrajectoryTracker {
         }
         guard let observations = request.results else { return }
         for observation in observations {
-            for point in observation.detectedPoints {
-                let time = point.time.seconds
+            // VNPoint carries no timestamp; spread the points evenly
+            // over the observation's time range instead.
+            let range = observation.timeRange
+            let count = max(1, observation.detectedPoints.count - 1)
+            for (offset, point) in observation.detectedPoints.enumerated() {
+                let time = range.start.seconds
+                    + range.duration.seconds * Double(offset) / Double(count)
                 guard let nearest = moments.min(by: {
                     abs($0.timestampSeconds - time)
                         < abs($1.timestampSeconds - time)
