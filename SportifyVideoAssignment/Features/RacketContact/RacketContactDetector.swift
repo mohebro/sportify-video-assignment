@@ -67,21 +67,34 @@ struct RacketContactDetector {
         // Contact: first abrupt velocity change after the bounce,
         // away from the ground band so a second bounce is not chosen.
         for index in (bounce + 1)..<sorted.count {
-            let changeX = velocities[index].x - velocities[index - 1].x
-            let changeY = velocities[index].y - velocities[index - 1].y
-            let change = (changeX * changeX + changeY * changeY).squareRoot()
+            // Compare velocity just before and just after this point
+            // over a fixed time span, so the impact signature does
+            // not shrink per-frame at high frame rates.
+            var before = index
+            while before - 1 > bounce,
+                  sorted[index].moment.timestampSeconds
+                    - sorted[before - 1].moment.timestampSeconds <= 0.02 {
+                before -= 1
+            }
+            if before == index, index - 1 > bounce { before = index - 1 }
+            var after = index
+            while after + 1 < sorted.count,
+                  sorted[after + 1].moment.timestampSeconds
+                    - sorted[index].moment.timestampSeconds <= 0.02 {
+                after += 1
+            }
+            if after == index, index + 1 < sorted.count { after = index + 1 }
+            let change = hypot(
+                velocities[after].x - velocities[before].x,
+                velocities[after].y - velocities[before].y
+            )
             if change > impactFraction * peakSpeed,
                sorted[index].y > groundBand {
-                // The contact frame is the last frame on the incoming
-                // parabola, before the velocity break is observed.
-                let contact = max(bounce + 1, index - 1)
-                let coverage = Double(sorted.count)
-                    / Double(max(1, sorted.last!.moment.frameIndex
-                        - sorted.first!.moment.frameIndex + 1))
+                let contactIndex = max(bounce + 1, index - 1)
                 return RacketContactResult(
                     bounce: sorted[bounce].moment,
-                    contact: sorted[contact].moment,
-                    confidence: min(1, coverage)
+                    contact: sorted[contactIndex].moment,
+                    confidence: confidence
                 )
             }
         }
