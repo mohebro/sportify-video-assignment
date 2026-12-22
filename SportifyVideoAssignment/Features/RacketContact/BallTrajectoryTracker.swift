@@ -52,14 +52,27 @@ final class BallTrajectoryTracker {
     /// deduplicated by frame.
     func collectPoints() -> [BallPoint] {
         var byFrame: [Int: BallPoint] = [:]
+        // Frame interval from the streamed moments, for anchoring
+        // trajectory points in time.
+        let intervals = zip(moments.dropFirst(), moments).map {
+            $0.timestampSeconds - $1.timestampSeconds
+        }.filter { $0 > 0 }.sorted()
+        let frameInterval = intervals.isEmpty
+            ? 1.0 / 30.0
+            : intervals[intervals.count / 2]
         for observation in latestByID.values {
-            // VNPoint carries no timestamp; spread the points evenly
-            // over the observation's time range instead.
+            // VNPoint carries no timestamp. The observation is
+            // reported on the current frame, so its last point
+            // belongs to the end of its time range; earlier points
+            // are laid back at the real frame interval instead of
+            // being stretched over the whole range, which shifted
+            // them against the frame images.
             let range = observation.timeRange
-            let count = max(1, observation.detectedPoints.count - 1)
+            let end = range.start.seconds + range.duration.seconds
+            let lastOffset = observation.detectedPoints.count - 1
             for (offset, point) in observation.detectedPoints.enumerated() {
-                let time = range.start.seconds
-                    + range.duration.seconds * Double(offset) / Double(count)
+                let time = end
+                    - Double(lastOffset - offset) * frameInterval
                 guard let nearest = moments.min(by: {
                     abs($0.timestampSeconds - time)
                         < abs($1.timestampSeconds - time)
