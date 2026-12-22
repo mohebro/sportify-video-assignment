@@ -160,6 +160,24 @@ final class RacketContactDetectorTests: XCTestCase {
         XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
     }
 
+    func testOutlierPointMidFlightIsIgnored() {
+        var points = signal(fps: 30, bounceFrame: 15, contactFrame: 35, frames: 60)
+        points[25] = BallPoint(moment: points[25].moment, x: 0.9, y: 0.9)
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
+    }
+
+    func testOutlierBelowBounceIsIgnored() {
+        var points = signal(fps: 30, bounceFrame: 15, contactFrame: 35, frames: 60)
+        points[22] = BallPoint(
+            moment: points[22].moment, x: points[22].x, y: 0.02
+        )
+        let result = detector.detect(points: points)
+        XCTAssertEqual(result?.bounce.frameIndex ?? -99, 15, accuracy: 2)
+        XCTAssertEqual(result?.contact.frameIndex ?? -99, 35, accuracy: 2)
+    }
+
     func testBounceWithoutContactProducesNoResult() {
         // Contact frame beyond the recording: only the bounce parabola.
         let points = signal(fps: 30, bounceFrame: 15, contactFrame: 500, frames: 45)

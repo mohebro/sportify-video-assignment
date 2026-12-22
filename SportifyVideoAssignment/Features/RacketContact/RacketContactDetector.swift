@@ -34,7 +34,9 @@ struct RacketContactDetector {
     var impactFraction = 0.35
 
     func detect(points: [BallPoint]) -> RacketContactResult? {
-        let sorted = points.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        let sorted = Self.removingOutliers(
+            points.sorted { $0.moment.frameIndex < $1.moment.frameIndex }
+        )
         guard sorted.count >= 8 else { return nil }
         let velocities = velocities(of: sorted)
         let speeds = velocities
@@ -123,6 +125,38 @@ struct RacketContactDetector {
             contact: sorted[contactIndex].moment,
             confidence: confidence
         )
+    }
+
+    /// A real ball's position is continuous. A point whose entry
+    /// and exit speeds are both several times the median step speed
+    /// jumped away and back: a wrong-object detection, removed
+    /// before it can move the bounce or invent a contact. Genuine
+    /// bounce/contact points change direction but stay continuous,
+    /// so their speeds remain in the same order of magnitude.
+    private static func removingOutliers(
+        _ points: [BallPoint]
+    ) -> [BallPoint] {
+        guard points.count > 4 else { return points }
+        var stepSpeeds: [Double] = []
+        for index in 1..<points.count {
+            let dt = points[index].moment.timestampSeconds
+                - points[index - 1].moment.timestampSeconds
+            guard dt > 0 else { stepSpeeds.append(0); continue }
+            stepSpeeds.append(
+                hypot(
+                    points[index].x - points[index - 1].x,
+                    points[index].y - points[index - 1].y
+                ) / dt
+            )
+        }
+        let median = stepSpeeds.sorted()[stepSpeeds.count / 2]
+        guard median > 0 else { return points }
+        return points.enumerated().compactMap { index, point in
+            guard index > 0, index < points.count - 1 else { return point }
+            let isOutlier = stepSpeeds[index - 1] > 4 * median
+                && stepSpeeds[index] > 4 * median
+            return isOutlier ? nil : point
+        }
     }
 
     private func velocities(
