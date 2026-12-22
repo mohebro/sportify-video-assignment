@@ -269,17 +269,33 @@ struct BallMarkedImage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-            if let point {
-                Circle()
-                    .stroke(Color.red, lineWidth: 3)
-                    .frame(width: 36, height: 36)
-                    .position(
-                        x: point.x * geometry.size.width,
-                        y: (1 - point.y) * geometry.size.height
-                    )
+            // The image is letterboxed inside the container; the
+            // marker must be placed in the displayed image rect,
+            // not the container, or it drifts off the ball.
+            let imageAspect = image.size.width / max(1, image.size.height)
+            let containerAspect = geometry.size.width
+                / max(1, geometry.size.height)
+            let displayedWidth = containerAspect > imageAspect
+                ? geometry.size.height * imageAspect
+                : geometry.size.width
+            let displayedHeight = containerAspect > imageAspect
+                ? geometry.size.height
+                : geometry.size.width / imageAspect
+            let originX = (geometry.size.width - displayedWidth) / 2
+            let originY = (geometry.size.height - displayedHeight) / 2
+            ZStack {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                if let point {
+                    Circle()
+                        .stroke(Color.red, lineWidth: 3)
+                        .frame(width: 36, height: 36)
+                        .position(
+                            x: originX + point.x * displayedWidth,
+                            y: originY + (1 - point.y) * displayedHeight
+                        )
+                }
             }
         }
         .aspectRatio(
