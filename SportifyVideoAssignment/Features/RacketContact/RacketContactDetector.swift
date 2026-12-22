@@ -119,7 +119,31 @@ struct RacketContactDetector {
         guard let strongest,
               strongest.change > impactFraction * peakSpeed
         else { return nil }
-        let contactIndex = max(bounce + 1, strongest.index - 1)
+        // Refine to the last frame whose position is still on the
+        // incoming path: extrapolating the previous two points,
+        // the first displaced frame has a residual spike, and the
+        // contact frame is the one just before it.
+        var contactIndex = max(bounce + 1, strongest.index - 1)
+        var largestResidual = 0.0
+        let centre = sorted[strongest.index].moment.timestampSeconds
+        for index in max(bounce + 2, strongest.index - 12)..<sorted.count {
+            if sorted[index].moment.timestampSeconds - centre > 0.05 {
+                break
+            }
+            if centre - sorted[index].moment.timestampSeconds > 0.05 {
+                continue
+            }
+            let predictedX = 2 * sorted[index - 1].x - sorted[index - 2].x
+            let predictedY = 2 * sorted[index - 1].y - sorted[index - 2].y
+            let residual = hypot(
+                sorted[index].x - predictedX,
+                sorted[index].y - predictedY
+            )
+            if residual > largestResidual {
+                largestResidual = residual
+                contactIndex = max(bounce + 1, index - 1)
+            }
+        }
         return RacketContactResult(
             bounce: sorted[bounce].moment,
             contact: sorted[contactIndex].moment,
