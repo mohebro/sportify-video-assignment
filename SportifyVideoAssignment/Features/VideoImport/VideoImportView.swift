@@ -102,7 +102,7 @@ struct VideoImportView: View {
                 }
             }
 
-            if viewModel.selectedTask == .racketContact, viewModel.analysisSummary != nil {
+            if viewModel.selectedTask == .racketContact, viewModel.frameCount != nil {
                 Section("Racket contact") {
                     if let contact = viewModel.racketContact {
                         Text(

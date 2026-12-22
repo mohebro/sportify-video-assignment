@@ -156,6 +156,9 @@ final class VideoImportViewModel: ObservableObject {
         errorMessage = nil
         contactEvents = []
         analysisSummary = nil
+        racketContact = nil
+        racketContactImage = nil
+        ballPointCount = 0
         lastSamples = []
         thumbnails = [:]
         isProcessing = true
@@ -244,14 +247,16 @@ final class VideoImportViewModel: ObservableObject {
         firstFrameImage = firstFrame.image
         lastSamples = footSamples.samples
         thumbnails = footSamples.thumbnails
-        ballPointCount = ballTracker.collectPoints().count
-        racketContact = RacketContactDetector().detect(
-            points: ballTracker.collectPoints()
-        )
-        racketContactImage = racketContact.flatMap {
-            thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
+        if selectedTask == .racketContact {
+            let ballPoints = ballTracker.collectPoints()
+            ballPointCount = ballPoints.count
+            racketContact = RacketContactDetector().detect(points: ballPoints)
+            racketContactImage = racketContact.flatMap {
+                thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
+            }
+        } else {
+            rerunDetection()
         }
-        rerunDetection()
     }
 
     private func summary(samples: [PoseFrameSample], frames: Int) -> String {
