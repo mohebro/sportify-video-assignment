@@ -229,9 +229,9 @@ final class VideoImportViewModel: ObservableObject {
         firstFrameImage = firstFrame.image
         lastSamples = footSamples.samples
         thumbnails = footSamples.thumbnails
-        ballPointCount = ballTracker.points.count
+        ballPointCount = ballTracker.collectPoints().count
         racketContact = RacketContactDetector().detect(
-            points: ballTracker.points
+            points: ballTracker.collectPoints()
         )
         rerunDetection()
     }

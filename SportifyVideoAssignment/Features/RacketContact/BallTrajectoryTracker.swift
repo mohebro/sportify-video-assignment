@@ -16,7 +16,7 @@ final class BallTrajectoryTracker {
     private let handler = VNSequenceRequestHandler()
     private let orientation: CGImagePropertyOrientation
     private var moments: [FrameMoment] = []
-    private(set) var points: [BallPoint] = []
+    private var latestByID: [UUID: VNTrajectoryObservation] = [:]
 
     init(preferredTransform: CGAffineTransform) {
         orientation = BodyPoseFootTracker.orientation(for: preferredTransform)
@@ -39,8 +39,20 @@ final class BallTrajectoryTracker {
         } catch {
             return
         }
-        guard let observations = request.results else { return }
-        for observation in observations {
+        // The same trajectory is reported again on later frames with a
+        // growing time range; keep only the latest observation per uuid
+        // and collect points at the end, or the same point re-enters
+        // with shifted frame mapping and corrupts the detector input.
+        for observation in request.results ?? [] {
+            latestByID[observation.uuid] = observation
+        }
+    }
+
+    /// Ball points from the final observation of each trajectory,
+    /// deduplicated by frame.
+    func collectPoints() -> [BallPoint] {
+        var byFrame: [Int: BallPoint] = [:]
+        for observation in latestByID.values {
             // VNPoint carries no timestamp; spread the points evenly
             // over the observation's time range instead.
             let range = observation.timeRange
@@ -58,11 +70,15 @@ final class BallTrajectoryTracker {
                     y: Double(point.location.y),
                     confidence: Double(observation.confidence)
                 )
-                if !points.contains(ballPoint) {
-                    points.append(ballPoint)
+                if let existing = byFrame[nearest.frameIndex],
+                   existing.confidence >= ballPoint.confidence {
+                    continue
                 }
+                byFrame[nearest.frameIndex] = ballPoint
             }
         }
-        points.sort { $0.moment.frameIndex < $1.moment.frameIndex }
+        return byFrame.values.sorted {
+            $0.moment.frameIndex < $1.moment.frameIndex
+        }
     }
 }

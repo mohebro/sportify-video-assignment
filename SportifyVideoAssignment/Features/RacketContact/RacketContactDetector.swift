@@ -43,6 +43,8 @@ struct RacketContactDetector {
         // Bounce: falling to rising at a local height minimum. A global
         // ground band fails when the ball later falls out of frame, so
         // the minimum is judged in a ±0.1 s neighbourhood instead.
+        let heightRange = (sorted.map(\.y).max() ?? 0)
+            - (sorted.map(\.y).min() ?? 0)
         var bounceIndex: Int?
         for index in 1..<sorted.count {
             guard velocities[index - 1].y < 0, velocities[index].y >= 0
@@ -51,7 +53,8 @@ struct RacketContactDetector {
             let neighbourhood = sorted.filter {
                 abs($0.moment.timestampSeconds - centre) <= 0.1
             }
-            if sorted[index].y <= (neighbourhood.map(\.y).min() ?? 0) + 0.01 {
+            if sorted[index].y <= (neighbourhood.map(\.y).min() ?? 0)
+                    + 0.05 * heightRange {
                 bounceIndex = index
                 break
             }
