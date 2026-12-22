@@ -2,8 +2,17 @@ import Combine
 import Foundation
 import UIKit
 
+/// The assignment has two independent tasks; the user picks one
+/// before importing, and only that analysis runs on the video.
+enum AnalysisTask: String, CaseIterable, Identifiable {
+    case takeoffLanding = "Takeoff / Landing"
+    case racketContact = "Racket Contact"
+    var id: String { rawValue }
+}
+
 @MainActor
 final class VideoImportViewModel: ObservableObject {
+    @Published var selectedTask: AnalysisTask = .takeoffLanding
     @Published private(set) var fileName: String?
     @Published private(set) var metadata: VideoMetadata?
     @Published private(set) var frameCount: Int?
@@ -15,6 +24,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var analysisSummary: String?
     @Published private(set) var racketContact: RacketContactResult?
     @Published private(set) var ballPointCount = 0
+    @Published private(set) var racketContactImage: UIImage?
 
 #if DEBUG
     // Detector tuning, exposed in debug builds only so threshold
@@ -187,6 +197,7 @@ final class VideoImportViewModel: ObservableObject {
         let ballTracker = BallTrajectoryTracker(
             preferredTransform: metadata.preferredTransform
         )
+        let selectedTask = self.selectedTask
         let count = try await extractor.processFrames(
             in: url,
             progress: { [weak self] value in
@@ -214,14 +225,18 @@ final class VideoImportViewModel: ObservableObject {
                     footSamples.thumbnails[frame.moment.frameIndex] = thumbnail
                     footSamples.thumbnailBytes += thumbnail.count
                 }
-                if let sample = tracker.sample(
-                    from: frame.pixelBuffer, moment: frame.moment
-                ) {
-                    footSamples.samples.append(sample)
+                switch selectedTask {
+                case .takeoffLanding:
+                    if let sample = tracker.sample(
+                        from: frame.pixelBuffer, moment: frame.moment
+                    ) {
+                        footSamples.samples.append(sample)
+                    }
+                case .racketContact:
+                    ballTracker.process(
+                        sampleBuffer: frame.sampleBuffer, moment: frame.moment
+                    )
                 }
-                ballTracker.process(
-                    sampleBuffer: frame.sampleBuffer, moment: frame.moment
-                )
             }
         )
         guard current == generation else { return }
@@ -233,6 +248,9 @@ final class VideoImportViewModel: ObservableObject {
         racketContact = RacketContactDetector().detect(
             points: ballTracker.collectPoints()
         )
+        racketContactImage = racketContact.flatMap {
+            thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
+        }
         rerunDetection()
     }
 
