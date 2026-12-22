@@ -25,6 +25,8 @@
 		A10000000000000000000017 /* TakeoffLandingDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* TakeoffLandingDetector.swift */; };
 		A10000000000000000000019 /* TakeoffLandingDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* TakeoffLandingDetectorTests.swift */; };
 		A1000000000000000000001B /* BodyPoseFootTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001A /* BodyPoseFootTracker.swift */; };
+		A1000000000000000000001E /* RacketContactDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001D /* RacketContactDetector.swift */; };
+		A10000000000000000000020 /* RacketContactDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001F /* RacketContactDetectorTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +68,8 @@
 		A10000000000000000000016 /* TakeoffLandingDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeoffLandingDetector.swift; sourceTree = "<group>"; };
 		A10000000000000000000018 /* TakeoffLandingDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeoffLandingDetectorTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000001A /* BodyPoseFootTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyPoseFootTracker.swift; sourceTree = "<group>"; };
+		A1000000000000000000001D /* RacketContactDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RacketContactDetector.swift; sourceTree = "<group>"; };
+		A1000000000000000000001F /* RacketContactDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RacketContactDetectorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +144,7 @@
 				822A796830D94A1200C403B7 /* SportifyVideoAssignmentTests.swift */,
 				A1000000000000000000000B /* FrameTimingTests.swift */,
 				A10000000000000000000018 /* TakeoffLandingDetectorTests.swift */,
+				A1000000000000000000001F /* RacketContactDetectorTests.swift */,
 			);
 			path = SportifyVideoAssignmentTests;
 			sourceTree = "<group>";
@@ -177,6 +182,7 @@
 			children = (
 				A1000000000000000000000E /* VideoImport */,
 				A10000000000000000000015 /* TakeoffLanding */,
+				A1000000000000000000001C /* RacketContact */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -198,6 +204,14 @@
 				A1000000000000000000001A /* BodyPoseFootTracker.swift */,
 			);
 			path = TakeoffLanding;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000001C /* RacketContact */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000001D /* RacketContactDetector.swift */,
+			);
+			path = RacketContact;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -341,6 +355,7 @@
 				A10000000000000000000014 /* VideoImportView.swift in Sources */,
 				A10000000000000000000017 /* TakeoffLandingDetector.swift in Sources */,
 				A1000000000000000000001B /* BodyPoseFootTracker.swift in Sources */,
+				A1000000000000000000001E /* RacketContactDetector.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -351,6 +366,7 @@
 				822A796930D94A1200C403B7 /* SportifyVideoAssignmentTests.swift in Sources */,
 				A1000000000000000000000C /* FrameTimingTests.swift in Sources */,
 				A10000000000000000000019 /* TakeoffLandingDetectorTests.swift in Sources */,
+				A10000000000000000000020 /* RacketContactDetectorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
