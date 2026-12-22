@@ -66,6 +66,12 @@ struct RacketContactDetector {
 
         // Contact: first abrupt velocity change after the bounce,
         // away from the ground band so a second bounce is not chosen.
+        let span = max(
+            1,
+            sorted[sorted.count - 1].moment.frameIndex
+                - sorted[0].moment.frameIndex + 1
+        )
+        let confidence = min(1, Double(sorted.count) / Double(span))
         for index in (bounce + 1)..<sorted.count {
             // Compare velocity just before and just after this point
             // over a fixed time span, so the impact signature does
