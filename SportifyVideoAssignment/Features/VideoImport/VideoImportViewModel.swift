@@ -85,6 +85,22 @@ final class VideoImportViewModel: ObservableObject {
         return lines.joined(separator: "\n")
     }
 
+    /// Event frame images written to temporary files, for sharing
+    /// them all together (AirDrop, mail).
+    func eventFrameURLs() -> [URL] {
+        contactEvents.compactMap { event in
+            guard let image = event.image,
+                  let data = image.jpegData(compressionQuality: 0.9)
+            else { return nil }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(
+                    "\(event.title)-frame-\(event.moment.frameIndex).jpg"
+                )
+            try? data.write(to: url)
+            return url
+        }
+    }
+
     /// Re-runs detection on the retained pose samples.
     func rerunDetection() {
         guard !lastSamples.isEmpty, let frameCount else { return }

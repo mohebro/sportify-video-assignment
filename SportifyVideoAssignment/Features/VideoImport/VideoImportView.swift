@@ -37,11 +37,9 @@ struct VideoImportView: View {
                             systemImage: "square.and.arrow.up"
                         )
                     }
-                    let frameImages = viewModel.contactEvents
-                        .compactMap(\.image)
-                        .map { Image(uiImage: $0) }
-                    if !frameImages.isEmpty {
-                        ShareLink(items: frameImages) {
+                    let frameURLs = viewModel.eventFrameURLs()
+                    if !frameURLs.isEmpty {
+                        ShareLink(items: frameURLs) {
                             Label(
                                 "Share All Event Frames (AirDrop)",
                                 systemImage: "photo.stack"
