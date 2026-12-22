@@ -10,6 +10,14 @@ struct VideoImportView: View {
 
     var body: some View {
         List {
+            Section("Task") {
+                Picker("Analysis", selection: $viewModel.selectedTask) {
+                    ForEach(AnalysisTask.allCases) { task in
+                        Text(task.rawValue).tag(task)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
             Section("Video") {
                 PhotosPicker(selection: $photosItem, matching: .videos) {
                     Label("Choose from Photos", systemImage: "photo.on.rectangle")
@@ -21,6 +29,23 @@ struct VideoImportView: View {
                 }
                 if let fileName = viewModel.fileName {
                     LabeledContent("File", value: fileName)
+                }
+                if viewModel.frameCount != nil {
+                    ShareLink(item: viewModel.resultsSummary) {
+                        Label(
+                            "Share Results (AirDrop)",
+                            systemImage: "square.and.arrow.up"
+                        )
+                    }
+                    let frameURLs = viewModel.eventFrameURLs()
+                    if !frameURLs.isEmpty {
+                        ShareLink(items: frameURLs) {
+                            Label(
+                                "Share All Event Frames (AirDrop)",
+                                systemImage: "photo.stack"
+                            )
+                        }
+                    }
                 }
             }
 
@@ -94,7 +119,46 @@ struct VideoImportView: View {
                 }
             }
 
-            if let summary = viewModel.analysisSummary {
+            if viewModel.selectedTask == .racketContact, viewModel.frameCount != nil {
+                Section("Racket contact") {
+                    if let contact = viewModel.racketContact {
+                        Text(
+                            "Contact frame \(contact.contact.frameIndex) · "
+                                + contact.contact.formattedTimestamp
+                        )
+                        .font(.headline)
+                        if let image = viewModel.racketContactImage {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                            .accessibilityLabel(
+                                "Racket contact frame "
+                                    + "\(contact.contact.frameIndex)"
+                            )
+                            ShareLink(
+                                item: Image(uiImage: image),
+                                preview: SharePreview(
+                                    "Racket contact frame "
+                                        + "\(contact.contact.frameIndex)",
+                                    image: Image(uiImage: image)
+                                )
+                            ) {
+                                Label(
+                                    "Save / Share Frame",
+                                    systemImage: "square.and.arrow.up"
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            "No racket contact detected "
+                                + "(\(viewModel.ballPointCount) ball points)"
+                        )
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if viewModel.selectedTask == .takeoffLanding, let summary = viewModel.analysisSummary {
                 Section("Takeoff / Landing") {
                     Text(summary)
                         .font(.footnote)
@@ -192,3 +256,5 @@ private extension VideoImportView {
         VideoImportView()
     }
 }
+
+

@@ -2,8 +2,17 @@ import Combine
 import Foundation
 import UIKit
 
+/// The assignment has two independent tasks; the user picks one
+/// before importing, and only that analysis runs on the video.
+enum AnalysisTask: String, CaseIterable, Identifiable {
+    case takeoffLanding = "Takeoff / Landing"
+    case racketContact = "Racket Contact"
+    var id: String { rawValue }
+}
+
 @MainActor
 final class VideoImportViewModel: ObservableObject {
+    @Published var selectedTask: AnalysisTask = .takeoffLanding
     @Published private(set) var fileName: String?
     @Published private(set) var metadata: VideoMetadata?
     @Published private(set) var frameCount: Int?
@@ -13,6 +22,11 @@ final class VideoImportViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published private(set) var contactEvents: [DetectedContactEvent] = []
     @Published private(set) var analysisSummary: String?
+    @Published private(set) var racketContact: RacketContactResult?
+    @Published private(set) var ballPointCount = 0
+    @Published private(set) var racketContactImage: UIImage?
+    @Published private(set) var racketBounceImage: UIImage?
+    @Published private(set) var ballPoints: [BallPoint] = []
 
 #if DEBUG
     // Detector tuning, exposed in debug builds only so threshold
@@ -22,7 +36,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published var minimumAirborneDuration = 0.06
     @Published var minimumContactDuration = 0.04
     @Published var highThresholdFraction = 0.35
-    @Published var velocityThresholdFraction = 0.25
+    @Published var velocityThresholdFraction = 0.47
 #endif
 
     private var lastSamples: [PoseFrameSample] = []
@@ -37,6 +51,54 @@ final class VideoImportViewModel: ObservableObject {
         detector.velocityThresholdFraction = velocityThresholdFraction
 #endif
         return detector
+    }
+
+    /// Plain-text results for sharing (AirDrop, mail, notes):
+    /// every detected moment with frame number and timestamp.
+    /// Frame numbers are 0-based; timestamps are relative to the
+    /// first frame.
+    var resultsSummary: String {
+        var lines = [
+            "Sportify Video — \(selectedTask.rawValue)",
+            "File: \(fileName ?? "-")",
+            "Frame numbers are 0-based; timestamps relative to first frame.",
+            ""
+        ]
+        switch selectedTask {
+        case .takeoffLanding:
+            for event in contactEvents {
+                lines.append(
+                    "\(event.title): frame \(event.moment.frameIndex), "
+                        + event.moment.formattedTimestamp
+                )
+            }
+        case .racketContact:
+            if let contact = racketContact {
+                lines.append(
+                    "Racket contact: frame \(contact.contact.frameIndex), "
+                        + contact.contact.formattedTimestamp
+                )
+            } else {
+                lines.append("No racket contact detected.")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// Event frame images written to temporary files, for sharing
+    /// them all together (AirDrop, mail).
+    func eventFrameURLs() -> [URL] {
+        contactEvents.compactMap { event in
+            guard let image = event.image,
+                  let data = image.jpegData(compressionQuality: 0.9)
+            else { return nil }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(
+                    "\(event.title)-frame-\(event.moment.frameIndex).jpg"
+                )
+            try? data.write(to: url)
+            return url
+        }
     }
 
     /// Re-runs detection on the retained pose samples.
@@ -78,7 +140,7 @@ final class VideoImportViewModel: ObservableObject {
         minimumAirborneDuration = 0.06
         minimumContactDuration = 0.04
         highThresholdFraction = 0.35
-        velocityThresholdFraction = 0.25
+        velocityThresholdFraction = 0.47
     }
 #endif
 
@@ -144,6 +206,11 @@ final class VideoImportViewModel: ObservableObject {
         errorMessage = nil
         contactEvents = []
         analysisSummary = nil
+        racketContact = nil
+        racketContactImage = nil
+        racketBounceImage = nil
+        ballPointCount = 0
+        ballPoints = []
         lastSamples = []
         thumbnails = [:]
         isProcessing = true
@@ -182,6 +249,10 @@ final class VideoImportViewModel: ObservableObject {
         let tracker = BodyPoseFootTracker(
             preferredTransform: metadata.preferredTransform
         )
+        let ballTracker = BallTrajectoryTracker(
+            preferredTransform: metadata.preferredTransform
+        )
+        let selectedTask = self.selectedTask
         let count = try await extractor.processFrames(
             in: url,
             progress: { [weak self] value in
@@ -209,10 +280,17 @@ final class VideoImportViewModel: ObservableObject {
                     footSamples.thumbnails[frame.moment.frameIndex] = thumbnail
                     footSamples.thumbnailBytes += thumbnail.count
                 }
-                if let sample = tracker.sample(
-                    from: frame.pixelBuffer, moment: frame.moment
-                ) {
-                    footSamples.samples.append(sample)
+                switch selectedTask {
+                case .takeoffLanding:
+                    if let sample = tracker.sample(
+                        from: frame.pixelBuffer, moment: frame.moment
+                    ) {
+                        footSamples.samples.append(sample)
+                    }
+                case .racketContact:
+                    ballTracker.process(
+                        sampleBuffer: frame.sampleBuffer, moment: frame.moment
+                    )
                 }
             }
         )
@@ -221,7 +299,27 @@ final class VideoImportViewModel: ObservableObject {
         firstFrameImage = firstFrame.image
         lastSamples = footSamples.samples
         thumbnails = footSamples.thumbnails
-        rerunDetection()
+        if selectedTask == .racketContact {
+            let ballPoints = ballTracker.collectPoints()
+            ballPointCount = ballPoints.count
+            self.ballPoints = RacketContactDetector.removingOutliers(ballPoints)
+            racketContact = RacketContactDetector().detect(points: ballPoints)
+            racketContactImage = racketContact.flatMap {
+                thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
+            }
+            racketBounceImage = racketContact.flatMap {
+                thumbnails[$0.bounce.frameIndex].flatMap(UIImage.init(data:))
+            }
+        } else {
+            rerunDetection()
+        }
+    }
+
+    /// Ball position at a frame, for marking it on the frame image.
+    /// Exact frame only: silently borrowing a neighbouring frame's
+    /// point would mark a position the ball was not in.
+    func ballPoint(atFrame frame: Int) -> BallPoint? {
+        ballPoints.first { $0.moment.frameIndex == frame }
     }
 
     private func summary(samples: [PoseFrameSample], frames: Int) -> String {

@@ -78,7 +78,7 @@ struct TakeoffLandingDetector {
     /// High height threshold as a fraction of the jump range.
     var highThresholdFraction = 0.35
     /// Velocity threshold as a fraction of the foot's peak velocity.
-    var velocityThresholdFraction = 0.25
+    var velocityThresholdFraction = 0.47
 
     func detect(samples: [PoseFrameSample]) -> [FootContactEvent] {
         let sorted = Self.identityCorrected(
