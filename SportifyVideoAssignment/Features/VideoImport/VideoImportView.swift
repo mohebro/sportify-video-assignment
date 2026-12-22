@@ -110,13 +110,16 @@ struct VideoImportView: View {
                                 + contact.bounce.formattedTimestamp
                         )
                         if let image = viewModel.racketBounceImage {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFit()
-                                .accessibilityLabel(
-                                    "Bounce frame "
-                                        + "\(contact.bounce.frameIndex)"
+                            BallMarkedImage(
+                                image: image,
+                                point: viewModel.ballPoint(
+                                    atFrame: contact.bounce.frameIndex
                                 )
+                            )
+                            .accessibilityLabel(
+                                "Bounce frame "
+                                    + "\(contact.bounce.frameIndex)"
+                            )
                         }
                         Text(
                             "Contact frame \(contact.contact.frameIndex) · "
@@ -124,13 +127,16 @@ struct VideoImportView: View {
                         )
                         .font(.headline)
                         if let image = viewModel.racketContactImage {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFit()
-                                .accessibilityLabel(
-                                    "Racket contact frame "
-                                        + "\(contact.contact.frameIndex)"
+                            BallMarkedImage(
+                                image: image,
+                                point: viewModel.ballPoint(
+                                    atFrame: contact.contact.frameIndex
                                 )
+                            )
+                            .accessibilityLabel(
+                                "Racket contact frame "
+                                    + "\(contact.contact.frameIndex)"
+                            )
                             ShareLink(
                                 item: Image(uiImage: image),
                                 preview: SharePreview(
@@ -250,5 +256,35 @@ private extension VideoImportView {
 #Preview {
     NavigationStack {
         VideoImportView()
+    }
+}
+
+
+/// Frame image with the detected ball position marked. Vision
+/// coordinates are normalised with a bottom-left origin, so the
+/// marker's y is flipped for SwiftUI's top-left origin.
+struct BallMarkedImage: View {
+    let image: UIImage
+    let point: BallPoint?
+
+    var body: some View {
+        GeometryReader { geometry in
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+            if let point {
+                Circle()
+                    .stroke(Color.red, lineWidth: 3)
+                    .frame(width: 36, height: 36)
+                    .position(
+                        x: point.x * geometry.size.width,
+                        y: (1 - point.y) * geometry.size.height
+                    )
+            }
+        }
+        .aspectRatio(
+            image.size.width / max(1, image.size.height),
+            contentMode: .fit
+        )
     }
 }

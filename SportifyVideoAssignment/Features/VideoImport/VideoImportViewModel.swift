@@ -26,6 +26,7 @@ final class VideoImportViewModel: ObservableObject {
     @Published private(set) var ballPointCount = 0
     @Published private(set) var racketContactImage: UIImage?
     @Published private(set) var racketBounceImage: UIImage?
+    @Published private(set) var ballPoints: [BallPoint] = []
 
 #if DEBUG
     // Detector tuning, exposed in debug builds only so threshold
@@ -161,6 +162,7 @@ final class VideoImportViewModel: ObservableObject {
         racketContactImage = nil
         racketBounceImage = nil
         ballPointCount = 0
+        ballPoints = []
         lastSamples = []
         thumbnails = [:]
         isProcessing = true
@@ -252,6 +254,7 @@ final class VideoImportViewModel: ObservableObject {
         if selectedTask == .racketContact {
             let ballPoints = ballTracker.collectPoints()
             ballPointCount = ballPoints.count
+            self.ballPoints = ballPoints
             racketContact = RacketContactDetector().detect(points: ballPoints)
             racketContactImage = racketContact.flatMap {
                 thumbnails[$0.contact.frameIndex].flatMap(UIImage.init(data:))
@@ -261,6 +264,14 @@ final class VideoImportViewModel: ObservableObject {
             }
         } else {
             rerunDetection()
+        }
+    }
+
+    /// Ball position at a frame, for marking it on the frame image.
+    func ballPoint(atFrame frame: Int) -> BallPoint? {
+        ballPoints.min {
+            abs($0.moment.frameIndex - frame)
+                < abs($1.moment.frameIndex - frame)
         }
     }
 
